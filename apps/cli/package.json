@@ -1,0 +1,25 @@
+{
+  "name": "@carls/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "carls": "./dist/main.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@carls/contracts": "workspace:*",
+    "@carls/core": "workspace:*",
+    "@carls/sdk": "workspace:*",
+    "@carls/storage": "workspace:*",
+    "@carls/providers": "workspace:*",
+    "@carls/sandbox": "workspace:*",
+    "@carls/design": "workspace:*",
+    "@carls/tools": "workspace:*"
+  },
+  "devDependencies": {
+    "zod": "4.6.7"
+  }
+}

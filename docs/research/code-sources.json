@@ -1,0 +1,159 @@
+{
+  "accessedAt": "2026-11-03",
+  "files": [
+    {
+      "url": "https://raw.githubusercontent.com/anomalyco/opencode/3ba597f7769e19cc3b5f67e3d6667e7b6318f6a3/LICENSE",
+      "path": "code/anomalyco__opencode/LICENSE",
+      "sha256": "625f0f619133f89bbbb2abe37369613dfa1885eba1e50d02170deb62bb42cb6b",
+      "bytes": 1065
+    },
+    {
+      "url": "https://raw.githubusercontent.com/anomalyco/opencode/3ba597f7769e19cc3b5f67e3d6667e7b6318f6a3/LICENSE.md",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/anomalyco/opencode/3ba597f7769e19cc3b5f67e3d6667e7b6318f6a3/package.json",
+      "path": "code/anomalyco__opencode/package.json",
+      "sha256": "1ddc5aeaa0e428957813b3ad32c52fed02c4b6857279c34eb7ec80bbafd79dcd",
+      "bytes": 7615
+    },
+    {
+      "url": "https://raw.githubusercontent.com/NousResearch/hermes-agent/c314285f077e91937c995d419b9fa40af9eb4981/LICENSE",
+      "path": "code/NousResearch__hermes-agent/LICENSE",
+      "sha256": "821556e6336796450ab852d375117b48a4887e71d255794fd6318d99982a5ab6",
+      "bytes": 1070
+    },
+    {
+      "url": "https://raw.githubusercontent.com/NousResearch/hermes-agent/c314285f077e91937c995d419b9fa40af9eb4981/LICENSE.md",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/NousResearch/hermes-agent/c314285f077e91937c995d419b9fa40af9eb4981/package.json",
+      "path": "code/NousResearch__hermes-agent/package.json",
+      "sha256": "b978d3d0d84a74ef905f8b75168ba9032a9360c2631b6fb498e2b4c564a7b416",
+      "bytes": 2786
+    },
+    {
+      "url": "https://raw.githubusercontent.com/earendil-works/pi/90b42bca6ed161b8e7ee40ceda9755205c2882ec/LICENSE",
+      "path": "code/earendil-works__pi/LICENSE",
+      "sha256": "0457f5bcec3b3b211605dfb5d1a49042fd638f3686a410fe099c24a25af13c48",
+      "bytes": 1069
+    },
+    {
+      "url": "https://raw.githubusercontent.com/earendil-works/pi/90b42bca6ed161b8e7ee40ceda9755205c2882ec/LICENSE.md",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/earendil-works/pi/90b42bca6ed161b8e7ee40ceda9755205c2882ec/package.json",
+      "path": "code/earendil-works__pi/package.json",
+      "sha256": "68ae3efd35d534ee791d0c3c9a0ca59984806bd7754dce9823decc8ab053f2f7",
+      "bytes": 4924
+    },
+    {
+      "url": "https://raw.githubusercontent.com/openclaw/openclaw/778a967ad2e2f666fc4d6346a71e29f1aaa03306/LICENSE",
+      "path": "code/openclaw__openclaw/LICENSE",
+      "sha256": "9efd316ecf1c4c60f6fd5d26433142fff2b6794d7d328e9bc6179b29bf9c82a4",
+      "bytes": 1076
+    },
+    {
+      "url": "https://raw.githubusercontent.com/openclaw/openclaw/778a967ad2e2f666fc4d6346a71e29f1aaa03306/LICENSE.md",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/openclaw/openclaw/778a967ad2e2f666fc4d6346a71e29f1aaa03306/package.json",
+      "path": "code/openclaw__openclaw/package.json",
+      "sha256": "8404fd726c008eb52af9f920d317de658cb78942b570506f9c32de1086b20540",
+      "bytes": 155075
+    },
+    {
+      "url": "https://raw.githubusercontent.com/modelcontextprotocol/typescript-sdk/1e608caeb5130b2ad0fa067c84b26a038c1c6e36/LICENSE",
+      "path": "code/modelcontextprotocol__typescript-sdk/LICENSE",
+      "sha256": "0382b0057770ca05e9c350a50aa3b1c1fea84da0bc81d723bf00b9aa841be58a",
+      "bytes": 12227
+    },
+    {
+      "url": "https://raw.githubusercontent.com/modelcontextprotocol/typescript-sdk/1e608caeb5130b2ad0fa067c84b26a038c1c6e36/LICENSE.md",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/modelcontextprotocol/typescript-sdk/1e608caeb5130b2ad0fa067c84b26a038c1c6e36/package.json",
+      "path": "code/modelcontextprotocol__typescript-sdk/package.json",
+      "sha256": "7e94b2dffd44cc16a346aedb914127e3ac14a12a0c1d6e478a1415bb31143dae",
+      "bytes": 4800
+    },
+    {
+      "url": "https://raw.githubusercontent.com/anthropics/skills/ca45fc496a3436251f191354091d557da31c15b5/LICENSE",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/anthropics/skills/ca45fc496a3436251f191354091d557da31c15b5/LICENSE.md",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/anthropics/skills/ca45fc496a3436251f191354091d557da31c15b5/package.json",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vercel/ai/30548ee7f96f2ea823dd44b003ccd3a2cf5f4cce/LICENSE",
+      "path": "code/vercel__ai/LICENSE",
+      "sha256": "b4f9adb7c568904834d0dd6cc98d16c390d21ca32fc17ae7a267715269bd5529",
+      "bytes": 552
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vercel/ai/30548ee7f96f2ea823dd44b003ccd3a2cf5f4cce/LICENSE.md",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/vercel/ai/30548ee7f96f2ea823dd44b003ccd3a2cf5f4cce/package.json",
+      "path": "code/vercel__ai/package.json",
+      "sha256": "12b0931ace8d367ed55c223fb56fc347ef7ad65b00698d1aa0fa974bcd2d5fb1",
+      "bytes": 3177
+    },
+    {
+      "url": "https://raw.githubusercontent.com/anomalyco/opentui/1034082987247d3847ba6f408e1052f19bee5719/LICENSE",
+      "path": "code/anomalyco__opentui/LICENSE",
+      "sha256": "d9c397a5dc5ac77a2a08fc967ea06a65317a4b5b8de48f6f732ffcb21737e3d2",
+      "bytes": 1063
+    },
+    {
+      "url": "https://raw.githubusercontent.com/anomalyco/opentui/1034082987247d3847ba6f408e1052f19bee5719/LICENSE.md",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/anomalyco/opentui/1034082987247d3847ba6f408e1052f19bee5719/package.json",
+      "path": "code/anomalyco__opentui/package.json",
+      "sha256": "15e06a4de3bb04a7e087f3ded1fb144e034ba518b8bc4ddd308a214c237a7e49",
+      "bytes": 1864
+    },
+    {
+      "url": "https://raw.githubusercontent.com/gamedev-skills/awesome-gamedev-agent-skills/19d93f97c9c1ea0f8b306e77aa81e0d3e352d3e9/LICENSE",
+      "path": "code/gamedev-skills__awesome-gamedev-agent-skills/LICENSE",
+      "sha256": "6f82dcfeb95a1c0a0452180a3b16f21bf82111780018fed59d95a052b5b75f6c",
+      "bytes": 11395
+    },
+    {
+      "url": "https://raw.githubusercontent.com/gamedev-skills/awesome-gamedev-agent-skills/19d93f97c9c1ea0f8b306e77aa81e0d3e352d3e9/LICENSE.md",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/gamedev-skills/awesome-gamedev-agent-skills/19d93f97c9c1ea0f8b306e77aa81e0d3e352d3e9/package.json",
+      "error": "HTTP Error 404: Not Found"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/NousResearch/hermes-agent/c314285f077e91937c995d419b9fa40af9eb4981/run_agent.py",
+      "path": "code/NousResearch__hermes-agent/run_agent.py",
+      "sha256": "8f8df32b0a027516c11ec58221d266048d0b76157599aa3934b4348add52a643",
+      "bytes": 88895
+    },
+    {
+      "url": "https://raw.githubusercontent.com/earendil-works/pi/90b42bca6ed161b8e7ee40ceda9755205c2882ec/packages/agent/src/agent-loop.ts",
+      "path": "code/earendil-works__pi/packages/agent/src/agent-loop.ts",
+      "sha256": "9d7589b5071ea3b8b3e3c624f9cfc09a976ebf7436024a58213837de4645167d",
+      "bytes": 29889
+    },
+    {
+      "url": "https://raw.githubusercontent.com/anomalyco/opencode/3ba597f7769e19cc3b5f67e3d6667e7b6318f6a3/packages/opencode/src/session/processor.ts",
+      "error": "HTTP Error 404: Not Found"
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+# CARLS Agent — Phase 1
+
+CARLS is a headless engineering/research agent runtime. Phase 1 is a bounded vertical slice: a real model→tool→result→model loop, central approvals, symlink-safe patching, isolated validation, durable SQLite state, streaming, cancellation, checkpoints, and safe resume.
+
+**Status:** local deterministic vertical slice verified. Live remote-provider end-to-end is **unverified** until an operator supplies credentials and an available model. This is not a chatbot UI, not a wrapper around another agent, and not the full six-phase product.
+
+## Requirements
+- Linux with unprivileged user namespaces, `bubblewrap`, `util-linux` (`prlimit`), and `ripgrep` for development/search.
+- Node 24 LTS (verified with 24.22.2) and pnpm 12.16.1.
+- A model available to your account via an OpenAI-compatible Chat Completions endpoint. No model is hardcoded.
+
+## Install and verify
+```bash
+pnpm install --frozen-lockfile
+pnpm verify
+```
+
+## Configure a live provider
+Export credentials in your shell; do not put them in repo files.
+```bash
+export CARLS_MODEL="<model-available-to-your-account>"
+export CARLS_API_KEY="<secret>"
+# optional: export CARLS_BASE_URL="https://api.openai.com/v1"
+```
+Create an operator-owned config outside the target workspace, for example `/etc/carls/config.json` or `~/.config/carls/config.json`:
+```json
+{
+  "schemaVersion": 1,
+  "provider": { "model": "REPLACE_WITH_AVAILABLE_MODEL" },
+  "validation": {
+    "executable": "/absolute/path/to/node",
+    "argv": ["--test", "test/add.test.mjs"],
+    "timeoutMs": 30000,
+    "runtimeRoots": []
+  }
+}
+```
+`runtimeRoots` must name read-only runtime/toolchain directories outside the workspace and engine state. The validation executable must be outside the target workspace. Package scripts/tests are arbitrary code; the sandbox is a containment boundary, not a trust grant.
+
+## Run
+```bash
+node apps/cli/dist/main.js doctor --workspace /path/to/project
+node apps/cli/dist/main.js run "Inspect and fix the failing test" \
+  --workspace /path/to/project --config /absolute/operator-config.json --mode ask
+```
+The CLI emits NDJSON with `--json`. Exit codes: `0` completed, `2` waiting approval, `3` paused, `1` blocked/failed/cancelled/error.
+
+Approvals and resume:
+```bash
+node apps/cli/dist/main.js approvals --state-dir ~/.local/state/carls
+node apps/cli/dist/main.js approve <approval-id> --scope once --state-dir ~/.local/state/carls
+node apps/cli/dist/main.js resume <run-id> --workspace /path/to/project --config /absolute/operator-config.json
+node apps/cli/dist/main.js events <run-id> --follow --json
+node apps/cli/dist/main.js artifacts <run-id>
+```
+
+## Deterministic demo
+```bash
+pnpm demo
+```
+The demo uses a **test-only scripted provider** under `tests/integration/demo.mjs`. Filesystem, SQLite, approvals, patch, Bubblewrap validation, checkpoints, and resume are real. Evidence is written to `docs/evidence/phase1-demo.json`, `phase1-demo.diff`, and `phase1-validation.json`. This does not count as live-provider verification.
+
+## Layout
+- `packages/contracts`: Zod/JSON Schema run/event/tool/approval/checkpoint contracts.
+- `packages/storage`: SQLite WAL, migrations, artifacts, events, claims.
+- `packages/policy`: central ASK/ACCEPT_EDITS evaluation and scoped approvals.
+- `packages/tools`: anchored Linux filesystem tools and terminal sanitization.
+- `packages/providers`: configurable HTTPS Chat Completions streaming adapter.
+- `packages/sandbox`: Bubblewrap/prlimit validation backend.
+- `packages/core`: durable agent loop and recovery.
+- `packages/sdk`: operator config and headless client.
+- `apps/cli`: headless CLI.
+- `packages/design`: shared palette contract and terminal tokens.
+
+## Deferred
+Daemon/scheduler, triads/skills/memory, MCP, browser/computer use, full TUI/web panel, broad provider matrix, and release workflows are not implemented in Phase 1.

@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "phase": 1,
+  "kind": "deterministic-demo",
+  "liveProviderVerified": false,
+  "provider": "scripted-test-double",
+  "runId": "874052d4-6516-40b4-a0c6-b2e4d0842920",
+  "state": "completed",
+  "model": "DEMO-SCRIPTED-NOT-LIVE",
+  "costUsd": null,
+  "approvals": [
+    {
+      "id": "ae785b62-18e6-432b-b09d-545692004290",
+      "action": "fs.patch",
+      "state": "allowed",
+      "scope": "run",
+      "actorId": "demo-operator"
+    },
+    {
+      "id": "72296fc1-dfbf-45ff-a5ae-058691fede76",
+      "action": "validation.run",
+      "state": "allowed",
+      "scope": "run",
+      "actorId": "demo-operator"
+    }
+  ],
+  "invocations": [
+    {
+      "name": "fs.list",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "fs.read",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "fs.search",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "fs.patch",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "validation.run",
+      "state": "completed",
+      "ok": true
+    }
+  ],
+  "patchStarts": 1,
+  "validationExitCode": 0,
+  "checkpoint": {
+    "id": "73d86048-37f1-4f93-8f3b-1911b801edfe",
+    "sequence": 16,
+    "nextAction": "done"
+  },
+  "eventCount": 97,
+  "finalSource": "export function add(a, b) {\n  return a + b;\n}\n",
+  "secretSentinelPresentInEvents": false
+}

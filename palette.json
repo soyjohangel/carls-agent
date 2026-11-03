@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "name": "CARLS / precision instrument",
+  "direction": "Editorial, quiet graphite surfaces, restrained cyan accent; density in service of evidence.",
+  "rationale": "The CLI needs persistent state labels and scannable diffs, not decorative dashboards. Tokens are consumed by the terminal renderer; web values are reserved contracts, not a delivered UI.",
+  "themes": {
+    "dark": {
+      "background": "#101416",
+      "surface": "#171D20",
+      "surfaceRaised": "#20282C",
+      "text": "#E8EEF0",
+      "muted": "#A0AFB5",
+      "border": "#3B484E",
+      "accent": "#67C8D3",
+      "accentText": "#092025",
+      "success": "#86CBA8",
+      "warning": "#E4BE77",
+      "danger": "#F09A96",
+      "focus": "#A2E2EA"
+    },
+    "light": {
+      "background": "#F7F9F9",
+      "surface": "#FFFFFF",
+      "surfaceRaised": "#EDF2F3",
+      "text": "#17272D",
+      "muted": "#52666E",
+      "border": "#B8C6CB",
+      "accent": "#006C79",
+      "accentText": "#FFFFFF",
+      "success": "#246B45",
+      "warning": "#785313",
+      "danger": "#A12E32",
+      "focus": "#005866"
+    }
+  },
+  "typography": {
+    "terminal": {
+      "family": "terminal-monospace",
+      "fallbacks": [
+        "monospace"
+      ],
+      "size": 1
+    },
+    "web": {
+      "body": "system-ui",
+      "mono": "ui-monospace",
+      "fallbacks": [
+        "sans-serif"
+      ]
+    }
+  },
+  "spacing": {
+    "unit": 4,
+    "scale": [
+      0,
+      4,
+      8,
+      12,
+      16,
+      24,
+      32,
+      48
+    ]
+  },
+  "radii": {
+    "none": 0,
+    "small": 4,
+    "medium": 8
+  },
+  "elevation": {
+    "terminal": [
+      "base",
+      "raised",
+      "overlay"
+    ],
+    "webShadow": "0 8px 24px rgb(0 0 0 / 12%)"
+  },
+  "borders": {
+    "width": 1,
+    "terminal": "separator"
+  },
+  "layers": {
+    "base": 0,
+    "navigation": 10,
+    "overlay": 20,
+    "approval": 30
+  },
+  "breakpoints": {
+    "compact": 60,
+    "medium": 100,
+    "wide": 140,
+    "containerMax": 1440
+  },
+  "motion": {
+    "fastMs": 120,
+    "normalMs": 200,
+    "easing": "cubic-bezier(0.2,0,0,1)",
+    "reducedMotion": "disable-nonessential"
+  },
+  "components": {
+    "states": [
+      "default",
+      "hover",
+      "focus",
+      "active",
+      "disabled",
+      "working",
+      "waiting_approval",
+      "blocked",
+      "paused",
+      "failed",
+      "completed"
+    ],
+    "approval": "inline-priority",
+    "diff": "additions-success"
+  },
+  "responsive": {
+    "minimumColumns": 40,
+    "narrow": "single-column",
+    "wide": "history-and-activity"
+  },
+  "accessibility": {
+    "minimumContrast": 4.5,
+    "neverColorOnly": true,
+    "reducedMotion": true,
+    "focusVisible": true
+  },
+  "restrictions": [
+    "No simulated terminal transparency",
+    "No ANSI controls from tool output",
+    "No color-only state",
+    "No CARLS branding injected into target products",
+    "No secrets in design tokens"
+  ],
+  "terminalWebMapping": {
+    "accent": "primary-action",
+    "surfaceRaised": "overlay",
+    "border": "separator",
+    "danger": "destructive-and-failed",
+    "warning": "waiting_approval-and-paused"
+  }
+}
