@@ -1,0 +1,14 @@
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const repo = fileURLToPath(new URL('../', import.meta.url));
+const node = process.execPath;
+const run = (args, opts = {}) => execFileSync(node, args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...opts });
+const version = run(['apps/cli/dist/main.js', '--version']).trim();
+if (version !== '0.1.0') throw new Error(`Unexpected CLI version: ${version}`);
+const schema = JSON.parse(run(['apps/cli/dist/main.js', 'schema', 'config']));
+if (schema.type !== 'object') throw new Error('Config schema missing');
+const doctor = JSON.parse(run(['apps/cli/dist/main.js', 'doctor', '--workspace', repo]));
+if (!doctor.supportedNode || doctor.sandboxError) throw new Error(`Doctor failed: ${JSON.stringify(doctor)}`);
+run(['scripts/validate-design.mjs'], { stdio: 'inherit' });
+run(['tests/integration/demo.mjs'], { stdio: 'inherit' });
+console.log('Smoke passed: CLI, schema, doctor, palette, deterministic vertical demo. Live provider remains unverified without credentials.');

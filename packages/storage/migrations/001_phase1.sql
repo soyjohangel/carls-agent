@@ -1,0 +1,14 @@
+CREATE TABLE workspaces (id TEXT PRIMARY KEY, root TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
+CREATE TABLE sessions (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id), created_at TEXT NOT NULL);
+CREATE TABLE runs (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id), session_id TEXT NOT NULL REFERENCES sessions(id), data TEXT NOT NULL, state TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE tasks (id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES runs(id), data TEXT NOT NULL);
+CREATE TABLE agents (id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES runs(id), data TEXT NOT NULL);
+CREATE TABLE policy_revisions (id TEXT NOT NULL, run_id TEXT NOT NULL REFERENCES runs(id), data TEXT NOT NULL, PRIMARY KEY(id,run_id));
+CREATE TABLE events (sequence INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL REFERENCES runs(id), event_id TEXT NOT NULL UNIQUE, type TEXT NOT NULL, data TEXT NOT NULL);
+CREATE INDEX events_run_sequence ON events(run_id, sequence);
+CREATE TABLE messages (run_id TEXT NOT NULL REFERENCES runs(id), ordinal INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(run_id, ordinal));
+CREATE TABLE invocations (id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES runs(id), call_id TEXT NOT NULL, data TEXT NOT NULL, UNIQUE(run_id, call_id));
+CREATE TABLE approvals (id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES runs(id), workspace_id TEXT NOT NULL REFERENCES workspaces(id), data TEXT NOT NULL);
+CREATE TABLE artifacts (id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES runs(id), data TEXT NOT NULL);
+CREATE TABLE checkpoints (id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES runs(id), sequence INTEGER NOT NULL, artifact_id TEXT NOT NULL REFERENCES artifacts(id), manifest_hash TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE run_claims (run_id TEXT PRIMARY KEY REFERENCES runs(id), token TEXT NOT NULL, pid INTEGER NOT NULL, expires_at INTEGER NOT NULL);

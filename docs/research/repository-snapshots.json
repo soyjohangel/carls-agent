@@ -1,0 +1,59 @@
+{
+  "accessedAt": "2026-11-03",
+  "repositories": [
+    {
+      "repo": "anomalyco/opencode",
+      "commit": "3ba597f7769e19cc3b5f67e3d6667e7b6318f6a3",
+      "date": "2026-11-03T05:39:25Z",
+      "url": "https://github.com/anomalyco/opencode/commit/3ba597f7769e19cc3b5f67e3d6667e7b6318f6a3"
+    },
+    {
+      "repo": "NousResearch/hermes-agent",
+      "commit": "c314285f077e91937c995d419b9fa40af9eb4981",
+      "date": "2026-11-03T08:28:04Z",
+      "url": "https://github.com/NousResearch/hermes-agent/commit/c314285f077e91937c995d419b9fa40af9eb4981"
+    },
+    {
+      "repo": "earendil-works/pi",
+      "commit": "90b42bca6ed161b8e7ee40ceda9755205c2882ec",
+      "date": "2026-11-03T08:32:52Z",
+      "url": "https://github.com/earendil-works/pi/commit/90b42bca6ed161b8e7ee40ceda9755205c2882ec"
+    },
+    {
+      "repo": "openclaw/openclaw",
+      "commit": "778a967ad2e2f666fc4d6346a71e29f1aaa03306",
+      "date": "2026-11-03T12:08:23Z",
+      "url": "https://github.com/openclaw/openclaw/commit/778a967ad2e2f666fc4d6346a71e29f1aaa03306"
+    },
+    {
+      "repo": "modelcontextprotocol/typescript-sdk",
+      "commit": "1e608caeb5130b2ad0fa067c84b26a038c1c6e36",
+      "date": "2026-10-31T10:53:48Z",
+      "url": "https://github.com/modelcontextprotocol/typescript-sdk/commit/1e608caeb5130b2ad0fa067c84b26a038c1c6e36"
+    },
+    {
+      "repo": "anthropics/skills",
+      "commit": "ca45fc496a3436251f191354091d557da31c15b5",
+      "date": "2026-10-28T19:20:38Z",
+      "url": "https://github.com/anthropics/skills/commit/ca45fc496a3436251f191354091d557da31c15b5"
+    },
+    {
+      "repo": "vercel/ai",
+      "commit": "30548ee7f96f2ea823dd44b003ccd3a2cf5f4cce",
+      "date": "2026-11-03T01:35:05Z",
+      "url": "https://github.com/vercel/ai/commit/30548ee7f96f2ea823dd44b003ccd3a2cf5f4cce"
+    },
+    {
+      "repo": "anomalyco/opentui",
+      "commit": "1034082987247d3847ba6f408e1052f19bee5719",
+      "date": "2026-11-03T11:58:13Z",
+      "url": "https://github.com/anomalyco/opentui/commit/1034082987247d3847ba6f408e1052f19bee5719"
+    },
+    {
+      "repo": "gamedev-skills/awesome-gamedev-agent-skills",
+      "commit": "19d93f97c9c1ea0f8b306e77aa81e0d3e352d3e9",
+      "date": "2026-10-28T03:10:14Z",
+      "url": "https://github.com/gamedev-skills/awesome-gamedev-agent-skills/commit/19d93f97c9c1ea0f8b306e77aa81e0d3e352d3e9"
+    }
+  ]
+}

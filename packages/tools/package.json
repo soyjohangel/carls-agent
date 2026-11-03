@@ -1,0 +1,26 @@
+{
+  "name": "@carls/tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@carls/contracts": "workspace:*",
+    "@carls/sandbox": "workspace:*",
+    "@carls/storage": "workspace:*",
+    "zod": "4.6.7",
+    "diff": "9.0.0",
+    "@carls/policy": "workspace:*"
+  }
+}

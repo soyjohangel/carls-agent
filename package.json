@@ -1,0 +1,41 @@
+{
+  "name": "carls-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=24.22.2 <25"
+  },
+  "scripts": {
+    "build": "tsc -b && node scripts/copy-assets.mjs",
+    "typecheck": "tsc -b --pretty false && tsc -p tsconfig.test.json --pretty false",
+    "lint": "eslint . --max-warnings=0",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm smoke",
+    "smoke": "node scripts/smoke.mjs",
+    "demo": "pnpm build && node tests/integration/demo.mjs",
+    "design:validate": "pnpm build && node scripts/validate-design.mjs",
+    "carls": "node apps/cli/dist/main.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/node": "24.19.2",
+    "eslint": "9.39.5",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.72.1",
+    "vitest": "4.1.0",
+    "@carls/contracts": "workspace:*",
+    "@carls/core": "workspace:*",
+    "@carls/storage": "workspace:*",
+    "@carls/policy": "workspace:*",
+    "@carls/providers": "workspace:*",
+    "@carls/tools": "workspace:*",
+    "@carls/sandbox": "workspace:*",
+    "@carls/sdk": "workspace:*",
+    "@carls/design": "workspace:*",
+    "zod": "4.6.7",
+    "diff": "9.0.0"
+  }
+}
