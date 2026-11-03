@@ -1,0 +1,106 @@
+$ pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm smoke
+$ eslint . --max-warnings=0
+$ tsc -b --pretty false && tsc -p tsconfig.test.json --pretty false
+$ vitest run
+
+[1m[46m RUN [49m[22m [36mv4.1.0 [39m[90m/home/user/carls-agent[39m
+
+ [32m✓[39m tests/integration/vertical.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 1270[2mms[22m[39m
+     [33m[2m✓[22m[39m ASK persists approval, applies real patch, runs real test, resumes same run without replay [33m 582[2mms[22m[39m
+ [32m✓[39m tests/recovery/recovery.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 1158[2mms[22m[39m
+   [33m[2m✓[22m[39m cancellation during provider streaming is durable and terminal [33m 359[2mms[22m[39m
+   [33m[2m✓[22m[39m second engine cannot claim an active run [33m 363[2mms[22m[39m
+ [32m✓[39m tests/security/sandbox.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 661[2mms[22m[39m
+   [33m[2m✓[22m[39m real sandbox enforces wall-time timeout and kills the process tree [33m 408[2mms[22m[39m
+ [32m✓[39m tests/unit/storage.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 172[2mms[22m[39m
+ [32m✓[39m tests/integration/streaming.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 78[2mms[22m[39m
+ [32m✓[39m tests/unit/sse.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m tests/security/filesystem.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 22[2mms[22m[39m
+ [32m✓[39m tests/unit/policy.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/unit/terminal.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m9 passed[39m[22m[90m (9)[39m
+[2m      Tests [22m [1m[32m38 passed[39m[22m[90m (38)[39m
+[2m   Start at [22m 22:02:39
+[2m   Duration [22m 5.86s[2m (transform 269ms, setup 0ms, import 1.34s, tests 3.40s, environment 1ms)[22m
+
+$ tsc -b && node scripts/copy-assets.mjs
+$ node scripts/smoke.mjs
+dark.text: 15.81:1
+dark.muted: 8.20:1
+dark.accent: 9.51:1
+dark.success: 9.81:1
+dark.warning: 10.52:1
+dark.danger: 8.62:1
+light.text: 14.56:1
+light.muted: 5.70:1
+light.accent: 5.81:1
+light.success: 6.09:1
+light.warning: 6.53:1
+light.danger: 6.73:1
+Validated CARLS / precision instrument; JSON Schema generated from the same Zod contract.
+{
+  "schemaVersion": 1,
+  "phase": 1,
+  "kind": "deterministic-demo",
+  "liveProviderVerified": false,
+  "provider": "scripted-test-double",
+  "runId": "2aebeb48-87d8-4963-8f30-7a8e12a915a2",
+  "state": "completed",
+  "model": "DEMO-SCRIPTED-NOT-LIVE",
+  "costUsd": null,
+  "approvals": [
+    {
+      "id": "7cc8c35f-03da-4c5b-990d-57ab5fbed53b",
+      "action": "fs.patch",
+      "state": "allowed",
+      "scope": "run",
+      "actorId": "demo-operator"
+    },
+    {
+      "id": "48d6e86e-0128-4d47-aeaf-945208baf877",
+      "action": "validation.run",
+      "state": "allowed",
+      "scope": "run",
+      "actorId": "demo-operator"
+    }
+  ],
+  "invocations": [
+    {
+      "name": "fs.list",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "fs.read",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "fs.search",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "fs.patch",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "validation.run",
+      "state": "completed",
+      "ok": true
+    }
+  ],
+  "patchStarts": 1,
+  "validationExitCode": 0,
+  "checkpoint": {
+    "id": "9cd8bca5-ac4d-4678-8b4d-487d4da24737",
+    "sequence": 16,
+    "nextAction": "done"
+  },
+  "eventCount": 97,
+  "finalSource": "export function add(a, b) {\n  return a + b;\n}\n",
+  "secretSentinelPresentInEvents": false
+}
+Smoke passed: CLI, schema, doctor, palette, deterministic vertical demo. Live provider remains unverified without credentials.

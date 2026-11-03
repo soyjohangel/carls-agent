@@ -2,12 +2,12 @@
 
 Date: 2026-11-03. Branch: `phase/1-vertical-slice`. Baseline: empty commit `3e2364c` on `main`.
 
-Repository: https://github.com/carlscodev/carls-agent (private). PR: https://github.com/carlscodev/carls-agent/pull/1. Implementation commit: `bcc03e7`.
+Repository: https://github.com/carlscodev/carls-agent (private). PR: https://github.com/carlscodev/carls-agent/pull/1 (merged). Implementation commit: `bcc03e7`; merge commit: `c884316`.
 
 ## Acceptance status
 **Achieved locally:** repo inventory/research; strict pnpm TypeScript ESM monorepo; validated AGENTS.md/palette.json; headless CLI; run/event/tool contracts; configurable remote provider adapter; real model→tool→result→model loop with a test-only scripted provider; file list/read/search; approval-gated patch; isolated validation; ASK/ACCEPT_EDITS; SQLite WAL/audit; incremental streaming; cancellation; checkpoints; safe resume without repeating confirmed tools; deterministic vertical demo and evidence.
 
-**Blocked / unverified:** live remote-provider end-to-end (no API credentials/model supplied); PR creation until a Git remote exists; macOS/Windows support; production/security audit; full six-phase product. Later-phase features are not built or claimed.
+**Blocked / unverified:** live remote-provider end-to-end (no API credentials/model supplied); remote CI execution (GitHub account-level Actions restriction: workflow dispatch returned HTTP 422 “Actions has been disabled for this user”; repository Actions are enabled but no runs were observed); macOS/Windows support; production/security audit; full six-phase product. Later-phase features are not built or claimed.
 
 ## Technical decisions and tradeoffs
 See `docs/adr/0001-phase1-architecture.md`. One engine, headless clients, SQLite WAL/FULL, hashed disk artifacts, Linux proc-dirfd file tools, Bubblewrap/prlimit validation, one HTTPS Chat Completions adapter, central policy outside prompts. Tradeoffs: Linux/Node-24 specificity, foreground-only execution, no distributed scheduler, no broad provider matrix, deterministic CI provider does not prove live model behavior.
@@ -28,7 +28,7 @@ node apps/cli/dist/main.js --help
 Live run requires operator config and credentials as documented in README.md.
 
 ## Real verification results
-Command: `pnpm verify` (lint, typecheck, unit/integration/security/recovery/streaming tests, build, smoke/demo). Result: **passed**. Full log: `docs/evidence/phase1-verify.log`.
+Command: `pnpm verify` (lint, typecheck, unit/integration/security/recovery/streaming tests, build, smoke/demo). Result: **passed** locally on the phase branch and again on merged `main`. Full logs: `docs/evidence/phase1-verify.log`, `docs/evidence/phase1-verify-main.log`. Remote CI status: `docs/evidence/github-ci-status.json`.
 - Tests: 9 files, 38 tests passed.
 - Lint: ESLint max-warnings=0 passed.
 - Typecheck: strict project + tests passed.

@@ -1,0 +1,11 @@
+{
+  "checkedAt": "2026-11-03",
+  "repository": "https://github.com/carlscodev/carls-agent",
+  "visibility": "PRIVATE",
+  "pullRequest": { "number": 1, "state": "MERGED", "url": "https://github.com/carlscodev/carls-agent/pull/1", "mergeCommit": "c8843169ac288fdd23eae30f069b48ccb8a733fe" },
+  "repositoryActionsEnabled": true,
+  "workflowDispatch": { "attempted": true, "httpStatus": 422, "error": "Actions has been disabled for this user." },
+  "runsObserved": 0,
+  "remoteCiVerified": false,
+  "blocker": "GitHub account-level Actions restriction prevents workflow dispatch/runs despite repository Actions being enabled. Requires account owner action in GitHub settings/support; not bypassed."
+}
