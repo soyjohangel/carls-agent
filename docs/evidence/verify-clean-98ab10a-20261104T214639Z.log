@@ -1,0 +1,252 @@
+=== CARLS local reproducibility gate ===
+NOT independent remote CI. Same host, kernel and system packages as the operator.
+started_at_utc : 2026-11-04T21:46:39Z
+source_repo    : /home/user/carls-agent
+commit         : 98ab10a055ac8789a095aaa52f981589c0e6e25f
+clone_dir      : /tmp/carls-verify-clean.gxV9LH
+host           : Linux 6.1.189+ x86_64
+os             : Debian GNU/Linux 13 (trixie)
+cpu            : Intel(R) Xeon(R) Processor @ 2.60GHz
+cpu_count      : 2
+memory         : 1.9 GiB
+node           : v24.22.2 (/home/user/.local/carls-runtime/node24/bin/node)
+pnpm           : 12.16.1
+git            : git version 2.47.3
+bubblewrap     : bubblewrap 0.12.0
+ripgrep        : ripgrep 14.1.1
+prlimit        : prlimit from util-linux 2.41.5
+
+
+--- STEP: clone committed tree ---
+--- PASS: clone committed tree (0s)
+
+--- STEP: checkout 98ab10a ---
+--- PASS: checkout 98ab10a (0s)
+
+--- STEP: assert pristine checkout ---
+--- PASS: pristine checkout (no node_modules, dist/ or *.tsbuildinfo)
+
+--- STEP: runtime version check ---
+Scope: all 14 workspace projects
+[WARN] The store at /home/user/.local/share/pnpm/store/v11 is not used because packages cannot be hard linked from it into this project. Using the store at /tmp/.pnpm-store/v11 instead. Set storeDir to choose the store.
+✓ Lockfile passes supply-chain policies (verified 1h ago)
+Lockfile is up to date, resolution step is skipped
+Packages are hard linked from the content-addressable store to the virtual store.
+  Content-addressable store is at: /tmp/.pnpm-store/v11
+  Virtual store is at:             node_modules/.pnpm
+Packages: +198
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 198, reused 198, downloaded 0, added 198, done
+
+devDependencies:
++ @carls/contracts <- packages/contracts
++ @carls/core <- packages/core
++ @carls/daemon <- apps/daemon
++ @carls/design <- packages/design
++ @carls/orchestration <- packages/orchestration
++ @carls/policy <- packages/policy
++ @carls/providers <- packages/providers
++ @carls/sandbox <- packages/sandbox
++ @carls/scheduler <- packages/scheduler
++ @carls/sdk <- packages/sdk
++ @carls/storage <- packages/storage
++ @carls/tools <- packages/tools
++ @eslint/js 9.39.5
++ @types/node 24.19.2
++ diff 9.0.0
++ eslint 9.39.5
++ fastify 5.12.8
++ typescript 5.9.3
++ typescript-eslint 8.72.1
++ vitest 4.1.0
++ zod 4.6.7
+
+Done in 81ms using pnpm v12.16.1
+$ node scripts/check-runtime.mjs
+Runtime OK: node 24.22.2, pnpm 12.16.1
+--- PASS: runtime version check (0s)
+
+--- STEP: install --frozen-lockfile ---
+Scope: all 14 workspace projects
+[WARN] The store at /home/user/.local/share/pnpm/store/v11 is not used because packages cannot be hard linked from it into this project. Using the store at /tmp/.pnpm-store/v11 instead. Set storeDir to choose the store.
+✓ Lockfile passes supply-chain policies (verified 1h ago)
+Lockfile is up to date, resolution step is skipped
+Done in 24ms using pnpm v12.16.1
+--- PASS: install --frozen-lockfile (0s)
+
+--- STEP: lint ---
+$ tsc -b && eslint . --max-warnings=0
+--- PASS: lint (15s)
+
+--- STEP: typecheck ---
+$ tsc -b --pretty false && tsc -p tsconfig.test.json --pretty false
+--- PASS: typecheck (4s)
+
+--- STEP: test ---
+$ node scripts/with-gate-lock.mjs test -- bash scripts/run-tests.sh
+assets storage-migrations: 6/6 copied and checksummed
+assets root: palette.json present
+assets root: packages/design/palette.schema.json present
+
+[1m[46m RUN [49m[22m [36mv4.1.0 [39m[90m/tmp/carls-verify-clean.gxV9LH/repo[39m
+
+(node:52227) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGTERM listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:52227) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGINT listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+ [32m✓[39m tests/integration/campaigns.test.ts [2m([22m[2m17 tests[22m[2m)[22m[33m 3828[2mms[22m[39m
+     [33m[2m✓[22m[39m the coordinator runs as an ordinary run in PLAN mode and its plan becomes child tasks [33m 381[2mms[22m[39m
+     [33m[2m✓[22m[39m cancelling a campaign stops it and is reflected in its tasks [33m 464[2mms[22m[39m
+     [33m[2m✓[22m[39m a negative verdict blocks the integrator: it never runs [33m 784[2mms[22m[39m
+ [32m✓[39m tests/unit/orchestration.test.ts [2m([22m[2m34 tests[22m[2m)[22m[32m 93[2mms[22m[39m
+ [32m✓[39m tests/unit/handoff.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 111[2mms[22m[39m
+ [32m✓[39m tests/unit/scheduler.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 102[2mms[22m[39m
+ [32m✓[39m tests/integration/effect-journal.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 878[2mms[22m[39m
+ [32m✓[39m tests/integration/approvals-modes.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 1463[2mms[22m[39m
+     [33m[2m✓[22m[39m a hostile README cannot widen an explicit deny even in YOLO [33m 437[2mms[22m[39m
+ [32m✓[39m tests/unit/campaigns.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 97[2mms[22m[39m
+ [32m✓[39m tests/integration/daemon.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 1350[2mms[22m[39m
+     [33m[2m✓[22m[39m run continues after the creating client disconnects; attach replays history without duplicates [33m 433[2mms[22m[39m
+     [33m[2m✓[22m[39m approval resolved over HTTP resumes the same run without a second patch [33m 533[2mms[22m[39m
+ [32m✓[39m tests/integration/budgets.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 1064[2mms[22m[39m
+ [32m✓[39m tests/security/process-supervision.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 225[2mms[22m[39m
+ [32m✓[39m tests/integration/provider-retry.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 2192[2mms[22m[39m
+     [33m[2m✓[22m[39m the engine retries a transient provider failure and then completes [33m 1987[2mms[22m[39m
+ [32m✓[39m tests/integration/dist-daemon.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 2133[2mms[22m[39m
+     [33m[2m✓[22m[39m dist entrypoint exists and the daemon becomes healthy without credentials [33m 365[2mms[22m[39m
+     [33m[2m✓[22m[39m the dist process applied EVERY migration, including the newest one [33m 324[2mms[22m[39m
+     [33m[2m✓[22m[39m the 3.1d schema objects exist in the database the dist process created [33m 326[2mms[22m[39m
+     [33m[2m✓[22m[39m the campaign API served by dist exposes the 3.1d fields end to end [33m 397[2mms[22m[39m
+     [33m[2m✓[22m[39m state written by the dist process survives a real restart [33m 719[2mms[22m[39m
+ [32m✓[39m tests/unit/migration.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 65[2mms[22m[39m
+ [32m✓[39m tests/integration/vertical.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 1463[2mms[22m[39m
+     [33m[2m✓[22m[39m ASK persists approval, applies real patch, runs real test, resumes same run without replay [33m 584[2mms[22m[39m
+ [32m✓[39m tests/unit/build-artifacts.test.ts [2m([22m[2m13 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m tests/unit/modes.test.ts [2m([22m[2m19 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m tests/recovery/recovery.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 1246[2mms[22m[39m
+   [33m[2m✓[22m[39m cancellation during provider streaming is durable and terminal [33m 368[2mms[22m[39m
+   [33m[2m✓[22m[39m second engine cannot claim an active run [33m 375[2mms[22m[39m
+ [32m✓[39m tests/unit/soak-validity.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m tests/security/sandbox.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 661[2mms[22m[39m
+   [33m[2m✓[22m[39m real sandbox enforces wall-time timeout and kills the process tree [33m 409[2mms[22m[39m
+ [32m✓[39m tests/integration/fresh-checkout.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 56597[2mms[22m[39m
+     [33m[2m✓[22m[39m lint, typecheck and test each pass with no dist/ or *.tsbuildinfo present [33m 56595[2mms[22m[39m
+ [32m✓[39m tests/security/secrets.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 46[2mms[22m[39m
+ [32m✓[39m tests/unit/sse.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m tests/unit/evidence.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/security/filesystem.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+ [32m✓[39m tests/unit/policy.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/unit/storage.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 205[2mms[22m[39m
+ [32m✓[39m tests/integration/streaming.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 97[2mms[22m[39m
+ [32m✓[39m tests/unit/terminal.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m28 passed[39m[22m[90m (28)[39m
+[2m      Tests [22m [1m[32m255 passed[39m[22m[90m (255)[39m
+[2m   Start at [22m 21:46:58
+[2m   Duration [22m 82.03s[2m (transform 760ms, setup 0ms, import 4.37s, tests 74.02s, environment 2ms)[22m
+
+--- PASS: test (83s)
+
+--- STEP: build ---
+$ tsc -b && node scripts/copy-assets.mjs
+assets storage-migrations: 6/6 copied and checksummed
+assets root: palette.json present
+assets root: packages/design/palette.schema.json present
+--- PASS: build (0s)
+
+--- STEP: smoke ---
+$ pnpm build && node scripts/smoke.mjs
+$ tsc -b && node scripts/copy-assets.mjs
+assets storage-migrations: 6/6 copied and checksummed
+assets root: palette.json present
+assets root: packages/design/palette.schema.json present
+dark.text: 15.81:1
+dark.muted: 8.20:1
+dark.accent: 9.51:1
+dark.success: 9.81:1
+dark.warning: 10.52:1
+dark.danger: 8.62:1
+light.text: 14.56:1
+light.muted: 5.70:1
+light.accent: 5.81:1
+light.success: 6.09:1
+light.warning: 6.53:1
+light.danger: 6.73:1
+Validated CARLS / precision instrument; JSON Schema generated from the same Zod contract.
+{
+  "schemaVersion": 1,
+  "phase": 1,
+  "kind": "deterministic-demo",
+  "liveProviderVerified": false,
+  "provider": "scripted-test-double",
+  "runId": "ad73c28e-870a-4c36-8ac0-96bf559cbd1b",
+  "state": "completed",
+  "model": "DEMO-SCRIPTED-NOT-LIVE",
+  "costUsd": null,
+  "approvals": [
+    {
+      "id": "3d49df67-fa0d-41a5-bfdf-4a8aec8a93ee",
+      "action": "fs.patch",
+      "state": "allowed",
+      "scope": "run",
+      "actorId": "demo-operator"
+    },
+    {
+      "id": "26f3fb41-552d-49b5-ae90-0db14cf2c216",
+      "action": "validation.run",
+      "state": "allowed",
+      "scope": "run",
+      "actorId": "demo-operator"
+    }
+  ],
+  "invocations": [
+    {
+      "name": "fs.list",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "fs.read",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "fs.search",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "fs.patch",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "validation.run",
+      "state": "completed",
+      "ok": true
+    }
+  ],
+  "patchStarts": 1,
+  "validationExitCode": 0,
+  "checkpoint": {
+    "id": "9b113114-8d5b-4198-873b-c6e05a9377f5",
+    "sequence": 16,
+    "nextAction": "done"
+  },
+  "eventCount": 99,
+  "finalSource": "export function add(a, b) {\n  return a + b;\n}\n",
+  "secretSentinelPresentInEvents": false
+}
+Demo invariants passed; evidence not written (use --write-evidence to refresh committed artifacts).
+Smoke passed: CLI, schema (config+api), doctor, palette, deterministic vertical demo. Live provider remains unverified without credentials.
+--- PASS: smoke (2s)
+
+--- STEP: worktree must remain clean after verification ---
+--- PASS: worktree clean after verification
+
+=== RESULT: PASS ===
+commit        : 98ab10a055ac8789a095aaa52f981589c0e6e25f
+started_at_utc: 2026-11-04T21:46:39Z
+finished_at_utc: 2026-11-04T21:48:23Z
+duration_s    : 104
+log_file      : docs/evidence/verify-clean-98ab10a-20261104T214639Z.log
+Reminder: this is a local gate on the operator host, not independent remote CI.
