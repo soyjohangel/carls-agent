@@ -104,9 +104,13 @@ Test count moved **195 → 226** (+31): 18 in `tests/unit/handoff.test.ts`, 8 ne
 
 Recorded because they changed the work, not to pad the report.
 
-1. **Migration `006` was not in `dist`.** `tsc -b` does not copy `.sql` assets, so the
-   daemon ran an older schema. Fixed by running `scripts/copy-assets.mjs`; `AGENTS.md`
-   now states that migrations are assets and the build must go through `pnpm build`.
+1. ~~**Migration `006` was not in `dist`, so the daemon ran an older schema.**~~
+   **RETRACTED (see the pre-soak correction below).** This attribution was wrong.
+   `Database.migrate()` used `new URL('../migrations/', import.meta.url)`, which
+   resolves to `packages/storage/migrations/` from **both** `src/database.ts` and
+   `dist/database.js`. The daemon therefore always read the source migrations and
+   had applied `006` all along. The real cause of those failures was item 3 (the
+   role-parsing helper). The `dist/migrations` copy was never read by anything.
 2. **Four pre-existing integration tests broke, correctly.** The default fixture plan
    contains a reviewer, and a reviewer that emits no verdict is now rejected. The
    fixture was fixed to produce a role-appropriate verdict. **No production check was
@@ -140,3 +144,39 @@ No out-of-memory incident occurred in this slice; available memory stayed above
 - Floor division leaves up to `n-1` units unallocated per dimension, and shares are
   equal rather than weighted. Weighted allocation needs a policy for who chooses
   weights and was deliberately deferred.
+
+## Pre-soak correction: the migration copy was dead weight (retraction)
+
+While preparing the exclusive Phase 3 soak, the artifact audit required before
+measuring found that the claim in "Incidents" item 1 was **false**, and that a real
+packaging defect was hiding behind it.
+
+**What was verified.** Both paths collapse onto the source tree:
+
+```
+from packages/storage/dist/database.js  ../migrations/ -> packages/storage/migrations/
+from packages/storage/src/database.ts   ../migrations/ -> packages/storage/migrations/
+```
+
+Confirmed empirically by removing `006` from `dist/migrations`: the daemon still
+applied all six migrations, because it was never reading that directory.
+
+**Why it mattered anyway.** `packages/storage/package.json` declares
+`"files": ["dist"]`. A published or installed package ships `dist/migrations` but
+**not** `packages/storage/migrations`, so the old expression would find no
+migrations at all outside the monorepo. The copy existed to make the package
+shippable, and the resolution ignored it.
+
+**Fix.** `migrationsDirectory()` now prefers `./migrations/` (next to the running
+module, i.e. `dist/migrations` when built) and falls back to `../migrations/` only
+when running unbuilt, which is how the source-imported tests run. A missing or
+empty directory raises instead of yielding a silently empty schema.
+
+**Proof the guard now bites.** With `006` removed from `dist/migrations`:
+- before the fix: `tests/integration/dist-daemon.test.ts` → 5/5 PASS (blind);
+- after the fix: **4 of 5 FAIL**;
+- after `pnpm build` restores it: **18/18 PASS** across the artifact and dist suites.
+
+**Honest consequence for the 3.1d report.** The 3.1d gates and counts stand — they
+were measured on the code as committed — but one causal explanation in that report
+was wrong and is retracted above. No test was weakened to accommodate it.

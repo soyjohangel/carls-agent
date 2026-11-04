@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, statSync, 
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { acquireGateLock, checkHostIdle, classifySoak, hostMetrics } from './lib/gate-lock.mjs';
+import { acquireGateLock, checkHostIdle, classifySoak, distribution, hostMetrics } from './lib/gate-lock.mjs';
 
 // Bounded soak. This measures REPEATED run churn against one long-lived daemon:
 // many create/attach/resolve cycles, watching for leaks (RSS, fds, event rows,
@@ -31,6 +31,9 @@ if (!Number.isFinite(minutes) || minutes <= 0 || minutes > 180) throw new Error(
 
 function option(name, fallback) { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; }
 const resultPath = option('--result', join(tmpdir(), 'carls-soak-result.json'));
+// VALIDITY CRITERIA — fixed before the run, see docs/evidence/soak-validity-criteria.md.
+// Changing these after seeing results would invalidate the measurement.
+const maxSingleStallS = Number(option('--max-single-stall-s', '120'));
 const idleLimits = {
   minAvailableMiB: Number(option('--min-available-mib', '700')),
   maxLoadPerCpu: Number(option('--max-load-per-cpu', '0.5'))
@@ -60,6 +63,10 @@ let daemonLog = '';
 const samples = [];
 let failures = 0;
 let iterations = 0;
+// Event latency: wall time from the create request being accepted to the first
+// SSE frame arriving on that run's stream. This is an end-to-end responsiveness
+// measure, not a synthetic throughput number.
+const eventLatenciesMs = [];
 
 function endpoint() { return JSON.parse(readFileSync(join(state, 'daemon.json'), 'utf8')); }
 async function api(path, body, method = 'GET') {
@@ -111,6 +118,7 @@ try {
   while (Date.now() < deadline) {
     iterations++;
     try {
+      const createStartedAt = Date.now();
       const created = await api('/v1/runs', { objective: `Soak iteration ${iterations}.`, mode: 'ask', detach: true }, 'POST');
       if (created.status !== 201) throw new Error(`create status ${created.status}`);
       const runId = created.body.data.id;
@@ -119,7 +127,8 @@ try {
       const controller = new globalThis.AbortController();
       const stream = await fetch(`${info.url}/v1/runs/${runId}/stream`, { headers: { Authorization: `Bearer ${info.token}`, Accept: 'text/event-stream' }, signal: controller.signal });
       const reader = stream.body.getReader();
-      await reader.read();
+      const firstFrame = await reader.read();
+      if (firstFrame && firstFrame.done !== true) eventLatenciesMs.push(Date.now() - createStartedAt);
       controller.abort();
       const status = await api(`/v1/runs/${runId}`);
       if (status.status !== 200) throw new Error(`status ${status.status}`);
@@ -130,7 +139,12 @@ try {
       process.stdout.write(`iteration ${iterations} FAILED: ${error.message}\n`);
     }
     if (iterations % 10 === 0 || Date.now() >= deadline) {
-      const sample = { iteration: iterations, elapsedS: Math.round((Date.now() - started) / 1000), rssKb: rssKb(daemon.pid), fds: fdCount(daemon.pid), stateBytes: stateBytes(), failures };
+      const sample = {
+        iteration: iterations, elapsedS: Math.round((Date.now() - started) / 1000),
+        at: new Date().toISOString(),
+        rssKb: rssKb(daemon.pid), fds: fdCount(daemon.pid), stateBytes: stateBytes(), failures,
+        eventLatencyP50Ms: distribution(eventLatenciesMs).p50
+      };
       samples.push(sample);
       process.stdout.write(`sample ${JSON.stringify(sample)}\n`);
     }
@@ -157,7 +171,18 @@ try {
   process.stdout.write(`fd_growth       : ${fdGrowth}\n`);
   process.stdout.write(`state_bytes     : ${last?.stateBytes}\n`);
   process.stdout.write(`daemon_alive    : ${daemon.exitCode === null}\n`);
-  const verdict = classifySoak({ durationS, samples, failures, precondition });
+  const rssDistribution = distribution(samples.map(sample => sample.rssKb));
+  const fdDistribution = distribution(samples.map(sample => sample.fds));
+  const latencyDistribution = distribution(eventLatenciesMs);
+  const verdict = classifySoak({ durationS, samples, failures, precondition, maxSingleStallS });
+  process.stdout.write(`rss_kb_p50_p95_p99_max : ${rssDistribution.p50} / ${rssDistribution.p95} / ${rssDistribution.p99} / ${rssDistribution.max} (n=${rssDistribution.n})\n`);
+  process.stdout.write(`fds_p50_p95_p99_max    : ${fdDistribution.p50} / ${fdDistribution.p95} / ${fdDistribution.p99} / ${fdDistribution.max} (n=${fdDistribution.n})\n`);
+  process.stdout.write(`event_ms_p50_p95_p99_max: ${latencyDistribution.p50} / ${latencyDistribution.p95} / ${latencyDistribution.p99} / ${latencyDistribution.max} (n=${latencyDistribution.n})\n`);
+  process.stdout.write(`interval_s_p50_p95_p99_max: ${verdict.stall.intervalDistributionS.p50} / ${verdict.stall.intervalDistributionS.p95} / ${verdict.stall.intervalDistributionS.p99} / ${verdict.stall.intervalDistributionS.max} (n=${verdict.stall.intervalDistributionS.n})\n`);
+  process.stdout.write(`largest_single_stall_s : ${verdict.stall.largestSingleStallS} (limit ${maxSingleStallS})\n`);
+  for (const window of verdict.stall.windows) {
+    process.stdout.write(`STALL ${window.durationS}s from t+${window.fromS}s to t+${window.toS}s\n`);
+  }
   const record = {
     ...verdict,
     startedAt: new Date(started).toISOString(),
@@ -165,6 +190,8 @@ try {
     rssFirstKb: first?.rssKb ?? null, rssLastKb: last?.rssKb ?? null, rssGrowthKb,
     fdFirst: first?.fds ?? null, fdLast: last?.fds ?? null, fdGrowth,
     stateBytes: last?.stateBytes ?? null,
+    distributions: { rssKb: rssDistribution, fds: fdDistribution, eventLatencyMs: latencyDistribution, sampleIntervalS: verdict.stall.intervalDistributionS },
+    rawSamples: samples,
     daemonAlive: daemon.exitCode === null,
     precondition, hostAtEnd: hostMetrics(),
     note: 'A bounded soak does NOT demonstrate multi-day endurance. Throughput from an INVALID run must not be quoted.'
