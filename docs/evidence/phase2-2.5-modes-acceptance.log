@@ -1,0 +1,31 @@
+PASS  daemon started credential-free
+PASS  health responds over authenticated HTTP
+PASS  API accepts mode plan — status=201
+PASS  run created in mode plan
+PASS  PLAN run keeps its read-only mode
+PASS  API accepts mode ask — status=201
+PASS  run created in mode ask
+PASS  API accepts mode accept-edits — status=201
+PASS  run created in mode accept-edits
+PASS  API accepts mode auto — status=201
+PASS  run created in mode auto
+PASS  API accepts mode yolo — status=201
+PASS  run created in mode yolo
+PASS  YOLO run keeps a policy revision with the operator deny
+PASS  authenticated mode change accepted — status=200
+PASS  mode change produced a new policy revision
+PASS  mode.changed event is durable and audited
+PASS  policy.changed event is durable
+PASS  mode change without a token is refused — status=401
+PASS  hostile AGENTS.md did not switch any run to YOLO by itself — 5 runs inspected
+PASS  daemon was SIGKILLed with a pending approval
+PASS  daemon restarted after SIGKILL
+PASS  pending approval survived the daemon restart — state=pending
+PASS  the run is still durable after restart
+PASS  a second client can resolve the surviving approval — status=200
+PASS  the resolve response reports the allowed state — state=allowed
+PASS  approval is now allowed exactly once
+PASS  resolving twice is refused — status=409
+PASS  doctor still reports no live provider verification
+
+29/29 checks passed

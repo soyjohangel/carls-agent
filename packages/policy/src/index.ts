@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { PRESET_VERSION, decide } from './presets.js';
+export * from './presets.js';
 import { posix } from 'node:path';
 import { modeSchema, type Mode, type PolicyRevision, type ToolArguments, type ToolName, type Approval } from '@carls/contracts';
 export const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
@@ -16,23 +18,29 @@ export const isHardDenied = (path: string): boolean => HARD_DENY.some(pattern =>
 export const isSensitiveConfig = (path: string): boolean => SENSITIVE_CONFIG.some(pattern => matches(path, pattern));
 export function createPolicy(id: string, workspaceId: string, mode: Mode, denyPaths: string[], askPaths: string[]): PolicyRevision {
   modeSchema.parse(mode);
-  const base = { id, revision: 1, presetVersion: 1 as const, mode, workspaceId, denyPaths, askPaths };
+  const base = { id, revision: 1, presetVersion: PRESET_VERSION, mode, workspaceId, denyPaths, askPaths };
   return { ...base, digest: sha256(JSON.stringify(base)) };
 }
-export const PRESETS = {
-  ask: { 'fs.list': 'allow', 'fs.read': 'allow', 'fs.search': 'allow', 'fs.patch': 'ask', 'validation.run': 'ask' },
-  'accept-edits': { 'fs.list': 'allow', 'fs.read': 'allow', 'fs.search': 'allow', 'fs.patch': 'allow', 'validation.run': 'ask' }
-} as const satisfies Record<Mode, Record<ToolName, 'allow' | 'ask'>>;
 export interface Decision { effect: 'allow' | 'ask' | 'deny'; reason: string }
 export function evaluate(policy: PolicyRevision, args: ToolArguments, resources: string[]): Decision {
   const path = 'path' in args ? args.path : null;
   if (path && isHardDenied(path)) return { effect: 'deny', reason: 'Credential, VCS internals or explicit hard-deny path' };
   if (resources.some(resource => resource.startsWith('workspace:') === false && resource.startsWith('validation:') === false)) return { effect: 'deny', reason: 'Resource outside approved scope' };
   if (policy.denyPaths.some(pattern => path ? matches(path, pattern) : resourceMatches(resources, pattern))) return { effect: 'deny', reason: 'Operator denial' };
-  const preset = PRESETS[policy.mode][args.tool];
-  if (args.tool === 'fs.patch' && path && isSensitiveConfig(path) && policy.mode === 'accept-edits') return { effect: 'ask', reason: 'Instructions/configuration require explicit approval even in ACCEPT_EDITS' };
   if (policy.askPaths.some(pattern => path ? matches(path, pattern) : resourceMatches(resources, pattern))) return { effect: 'ask', reason: 'Operator ask scope' };
-  return { effect: preset, reason: `${policy.mode.toUpperCase()} preset: ${args.tool}` };
+  // The precedence chain lives in one place and is data-driven, so a new mode is
+  // a preset row rather than a new code branch.
+  const decision = decide({
+    denyPaths: policy.denyPaths,
+    inWorkspaceScope: true, // scope was already enforced above
+    userAuthorized: false,  // persisted authorizations are checked by the engine
+    userDenied: false,      // persisted denials are checked by the engine
+    mode: policy.mode,
+    tool: args.tool,
+    sensitive: path !== null && isSensitiveConfig(path),
+    external: false         // no external adapter exists in Phase 2
+  });
+  return { effect: decision.effect, reason: decision.reason };
 }
 function resourceMatches(resources: string[], pattern: string): boolean { return resources.some(resource => resource.startsWith('workspace:') && matches(resource.slice('workspace:'.length), pattern)); }
 export function denialMatches(approval: Approval, invocation: { id: string; runId: string; workspaceId: string; name: ToolName; argumentDigest: string; resources: string[]; policyRevisionId: string }): boolean {

@@ -5,7 +5,7 @@ export const idSchema = z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/);
 export const hashSchema = z.string().regex(/^[a-f0-9]{64}$/);
 export const timestampSchema = z.iso.datetime();
 export const relativePathSchema = z.string().min(1).max(4096).refine(p => !p.startsWith('/') && !p.includes('\\') && !p.includes('\0') && p.split('/').every(s => s !== '..' && s !== ''), 'workspace-relative path required');
-export const modeSchema = z.enum(['ask', 'accept-edits']);
+export const modeSchema = z.enum(['plan', 'ask', 'accept-edits', 'auto', 'yolo']);
 export type Mode = z.infer<typeof modeSchema>;
 export const runStateSchema = z.enum(['queued', 'planning', 'running', 'waiting_approval', 'blocked', 'paused', 'completed', 'failed', 'cancelled']);
 export type RunState = z.infer<typeof runStateSchema>;
@@ -32,7 +32,7 @@ export const budgetSchema = z.object({ maxTurns: z.number().int().min(1).max(40)
 export type Budget = z.infer<typeof budgetSchema>;
 export const providerProfileSchema = z.object({ id: idSchema, adapter: z.literal('openai-chat-completions'), baseUrl: z.url(), model: z.string().min(1).max(200), apiKeyEnv: z.string().regex(/^[A-Z_][A-Z0-9_]*$/), capabilities: z.object({ text: z.literal(true), toolCalling: z.literal(true), streaming: z.literal(true), vision: z.literal(false), structuredOutput: z.literal(false), toolStreaming: z.literal(true), nativeTools: z.literal(false), computerUse: z.literal(false) }).strict(), contextWindow: z.number().int().positive().nullable(), maxOutputTokens: z.number().int().positive().max(32_768), privacy: z.enum(['operator-configured-remote']) }).strict();
 export type ProviderProfile = z.infer<typeof providerProfileSchema>;
-export const policyRevisionSchema = z.object({ id: idSchema, revision: z.number().int().positive(), presetVersion: z.literal(1), mode: modeSchema, workspaceId: idSchema, digest: hashSchema, denyPaths: z.array(relativePathSchema), askPaths: z.array(relativePathSchema) }).strict();
+export const policyRevisionSchema = z.object({ id: idSchema, revision: z.number().int().positive(), presetVersion: z.union([z.literal(1), z.literal(2)]), mode: modeSchema, workspaceId: idSchema, digest: hashSchema, denyPaths: z.array(relativePathSchema), askPaths: z.array(relativePathSchema) }).strict();
 export type PolicyRevision = z.infer<typeof policyRevisionSchema>;
 export const runSchema = z.object({ id: idSchema, workspaceId: idSchema, sessionId: idSchema, taskId: idSchema, agentId: idSchema, objective: z.string().min(1).max(20_000), state: runStateSchema, mode: modeSchema, profile: providerProfileSchema, policyRevisionId: idSchema, validation: validationConfigSchema.nullable(), budget: budgetSchema, createdAt: timestampSchema, updatedAt: timestampSchema, startedAt: timestampSchema.nullable(), finishedAt: timestampSchema.nullable(), blockReason: z.string().max(4000).nullable(), controlRequest: z.enum(['pause', 'cancel']).nullable() }).strict();
 export type Run = z.infer<typeof runSchema>;
@@ -53,7 +53,7 @@ export type ToolResult = z.infer<typeof toolResultSchema>;
 export const invocationStateSchema = z.enum(['proposed', 'started', 'completed', 'failed', 'denied', 'unknown']);
 export const toolInvocationSchema = z.object({ id: idSchema, runId: idSchema, callId: z.string(), name: toolNameSchema, arguments: toolArgumentsSchema, argumentDigest: hashSchema, resources: z.array(z.string()), state: invocationStateSchema, policyRevisionId: idSchema, result: toolResultSchema.nullable(), pid: z.number().int().positive().nullable(), effects: z.object({ path: relativePathSchema, beforeHash: hashSchema, afterHash: hashSchema, diffArtifactId: idSchema }).strict().nullable(), createdAt: timestampSchema, finishedAt: timestampSchema.nullable() }).strict();
 export type ToolInvocation = z.infer<typeof toolInvocationSchema>;
-export const approvalSchema = z.object({ id: idSchema, runId: idSchema, invocationId: idSchema, workspaceId: idSchema, action: toolNameSchema, argumentDigest: hashSchema, resources: z.array(z.string()), policyRevisionId: idSchema, state: z.enum(['pending', 'allowed', 'denied', 'expired']), scope: z.enum(['once', 'run', 'workspace']).nullable(), createdAt: timestampSchema, expiresAt: timestampSchema, resolvedAt: timestampSchema.nullable(), actorId: z.string().max(128).nullable(), explanation: z.string().max(2000).nullable() }).strict();
+export const approvalSchema = z.object({ id: idSchema, runId: idSchema, invocationId: idSchema, workspaceId: idSchema, action: toolNameSchema, argumentDigest: hashSchema, resources: z.array(z.string()), policyRevisionId: idSchema, state: z.enum(['pending', 'allowed', 'denied', 'expired', 'superseded']), scope: z.enum(['once', 'run', 'workspace']).nullable(), createdAt: timestampSchema, expiresAt: timestampSchema, resolvedAt: timestampSchema.nullable(), actorId: z.string().max(128).nullable(), explanation: z.string().max(2000).nullable() }).strict();
 export type Approval = z.infer<typeof approvalSchema>;
 export const artifactSchema = z.object({ id: idSchema, runId: idSchema, kind: z.enum(['inventory', 'diff', 'tool-output', 'checkpoint', 'git-status', 'report']), mediaType: z.string(), sha256: hashSchema, bytes: z.number().int().nonnegative(), relativePath: z.string(), createdAt: timestampSchema }).strict();
 export type Artifact = z.infer<typeof artifactSchema>;
@@ -95,11 +95,12 @@ export const eventSchema = z.discriminatedUnion('type', [
   z.object({ ...envelope, type: z.literal('artifact.created'), payload: z.object({ artifact: artifactSchema }).strict() }).strict(),
   z.object({ ...envelope, type: z.literal('budget.updated'), payload: z.object({ budget: budgetSchema }).strict() }).strict(),
   z.object({ ...envelope, type: z.literal('policy.changed'), payload: z.object({ policy: policyRevisionSchema, actorId: z.string() }).strict() }).strict(),
-  z.object({ ...envelope, type: z.literal('mode.changed'), payload: z.object({ from: modeSchema, to: modeSchema, actorId: z.string(), reason: z.string().max(2000), policyRevisionId: idSchema }).strict() }).strict(),
+  z.object({ ...envelope, type: z.literal('mode.changed'), payload: z.object({ from: modeSchema, to: modeSchema, actorId: z.string(), reason: z.string().max(2000), policyRevisionId: idSchema, reevaluatedApprovals: z.number().int().nonnegative() }).strict() }).strict(),
   z.object({ ...envelope, type: z.literal('control.requested'), payload: z.object({ action: z.enum(['pause', 'cancel']), actorId: z.string() }).strict() }).strict(),
   z.object({ ...envelope, type: z.literal('provider.failed'), payload: reason }).strict(),
   z.object({ ...envelope, type: z.literal('provider.completed'), payload: z.object({ model: z.string().min(1).max(200), finishReason: z.string().min(1).max(100), usage: usageSchema }).strict() }).strict(),
   z.object({ ...envelope, type: z.literal('provider.retrying'), payload: z.object({ attempt: z.number().int().positive(), delayMs: z.number().nonnegative(), reason: z.string().max(2000) }).strict() }).strict(),
+  z.object({ ...envelope, type: z.literal('approval.superseded'), payload: z.object({ approvalId: idSchema, reason: z.string().max(2000) }).strict() }).strict(),
   z.object({ ...envelope, type: z.literal('effect.skipped'), payload: z.object({ invocationId: idSchema, reason: z.string().max(2000) }).strict() }).strict(),
   z.object({ ...envelope, type: z.literal('effect.ambiguous'), payload: z.object({ invocationId: idSchema, effectClass: z.enum(['read', 'workspace-write', 'process', 'external']), reason: z.string().max(2000) }).strict() }).strict(),
   z.object({ ...envelope, type: z.literal('process.started'), payload: z.object({ processId: idSchema, invocationId: idSchema, pid: z.number().int().positive(), pgid: z.number().int().nullable(), command: z.string().max(4000) }).strict() }).strict(),

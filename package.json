@@ -24,7 +24,8 @@
     "test:live": "tsc -b && vitest run --config vitest.live.config.ts",
     "acceptance:daemon": "pnpm build && node scripts/acceptance-daemon.mjs",
     "acceptance:processes": "node scripts/acceptance-processes.mjs",
-    "acceptance:effects": "node scripts/acceptance-effects.mjs"
+    "acceptance:effects": "node scripts/acceptance-effects.mjs",
+    "acceptance:modes": "node scripts/acceptance-modes.mjs"
   },
   "devDependencies": {
     "@carls/contracts": "workspace:*",

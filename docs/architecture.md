@@ -2,7 +2,7 @@
 
 Status: reflects the implemented system. Updated at each subphase boundary. Anything described as deferred is **not implemented**.
 
-Last updated: 2026-11-04, subphase 2.4.
+Last updated: 2026-11-04, subphase 2.5.
 
 ## Principle
 
@@ -81,7 +81,11 @@ Each supervised command is registered with pid, pgid, kernel start ticks and boo
 
 Every effectful invocation journals `started` plus an idempotency key **before** the effect, and `confirmed` only after the effect is observed, in the same transaction as its result. States are `proposed → approved|denied → started → confirmed|failed|ambiguous`. Recovery resolves an interrupted effect by evidence: reads retry, patches compare pre/post hashes, processes are never re-run, external effects always block. Effect identity excludes the model's call id, so re-proposing the same mutation is refused with `effect.skipped`. Checkpoints are written only at safe boundaries, and resume blocks if the workspace changed externally.
 
-## Still deferred after 2.4
+## Modes and approvals (subphase 2.5)
+
+`packages/policy/presets.ts` holds the five mode presets as data (`PRESET_VERSION = 2`) plus a single `decide()` precedence function: managed restrictions → explicit denies → workspace scope → user authorizations → mode preset → conservative fallback. External effects are denied implicitly in every mode. Approvals are durable, bound to the normalized argument digest, resources and policy revision, and carry a TTL; states are pending/allowed/denied/expired/superseded. An operator mode change creates a new policy revision and supersedes all pending approvals with an audit event each.
+
+## Still deferred after 2.5
 Cgroup accounting and orphan reconciliation, effect-journal recovery states, PLAN/AUTO/YOLO presets, budget ledger enforcement, attach/detach budget warnings, triads, skills, memory, MCP, browser, computer use, web panel. The schema reserves space for several of these; no behaviour is claimed.
 
 ## Related documents
