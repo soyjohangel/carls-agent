@@ -94,6 +94,18 @@ export const eventsPageSchema = ok(z.object({
   snapshot: z.boolean()
 }).strict());
 
+export const taskListSchema = ok(z.object({
+  tasks: z.array(z.object({
+    id: idSchema, runId: idSchema,
+    state: z.enum(['pending', 'running', 'completed', 'blocked', 'failed', 'cancelled']),
+    priority: z.number().int(), attempts: z.number().int().nonnegative(), maxAttempts: z.number().int().positive(),
+    notBefore: z.number().nullable(), leaseId: z.string().nullable(),
+    dependencies: z.array(idSchema)
+  }).strict()),
+  activeWorkers: z.number().int().nonnegative(),
+  maxConcurrentWorkers: z.number().int().min(1).max(3)
+}).strict());
+
 export const runIdParamSchema = z.object({ runId: idSchema }).strict();
 export const approvalIdParamSchema = z.object({ approvalId: idSchema }).strict();
 export const artifactIdParamSchema = z.object({ artifactId: idSchema }).strict();

@@ -52,6 +52,7 @@ export function buildServer(options: ServerOptions): FastifyInstance {
   });
 
   app.get('/v1/health', () => success(runtime.health()));
+  app.get('/v1/tasks', () => success(runtime.taskQueue()));
 
   app.post('/v1/runs', async (request, reply) => {
     const body = parse(createRunRequestSchema, request.body);

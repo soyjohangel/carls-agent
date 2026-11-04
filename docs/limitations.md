@@ -2,7 +2,7 @@
 
 This file is the authoritative list of what CARLS does **not** demonstrate. It is updated at every subphase boundary. Anything absent from the evidence in `docs/evidence/` must be treated as unverified.
 
-Last updated: 2026-11-04, subphase 2.1 (daemon and storage).
+Last updated: 2026-11-04, subphase 2.2 (scheduler, leases and retries).
 
 ## Not verified
 
@@ -34,7 +34,8 @@ This is not a security audit and not a production guarantee. Out of scope: kerne
 
 ## Functional limits at Phase 1 closure
 
-- **Daemon exists; scheduler does not.** As of 2.1 a run outlives its CLI and survives a daemon restart (verified with real processes and SIGKILL). There is still no task queue, no lease fencing, no retry policy and no fairness across runs. Only one run executes per explicit command.
+- **One worker.** A durable task queue with dependencies, priority, round-robin fairness, lease fencing and retry classification exists as of 2.2. Concurrency is capped at one active worker by default; the three-worker limit is reserved for Phase 3 and not exercised.
+- **Retry scope.** Provider transient failures retry with bounded backoff. Task-level retry does not re-execute confirmed tool effects; ambiguous external effects always block for review.
 - **Effect guarantees.** Confirmed tools are not replayed, and patch recovery compares before/after hashes. There is no universal exactly-once guarantee. An interrupted validation command is recorded as `unknown` and blocks for human review.
 - **Concurrency.** One daemon per state directory is the only writer; a second daemon fails cleanly and a second engine cannot claim an active run. `prlimit --nproc` is enforced per UID, not per sandbox.
 - **Daemon authentication.** Single-operator bearer token on loopback. No TLS, no multi-user identity, no per-user authorization. Any process running as the same user can read the discovery token.
@@ -47,4 +48,4 @@ This is not a security audit and not a production guarantee. Out of scope: kerne
 - **Storage.** Migrations now record checksums and the WAL checkpoint policy is explicit and tested. There are still no audit triggers, and the database must live on a local filesystem (a non-WAL journal mode is refused).
 
 ## Not implemented (and therefore not claimed)
-Scheduler, leases/fencing, retry classification, loop detection, process supervision and orphan reconciliation, PLAN/AUTO/YOLO presets, budget ledger, HTTP/SSE API, attach/detach, triads, skills, memory, MCP, browser automation, computer use, web panel, TUI, multi-user authentication, release workflows.
+Process supervision and orphan reconciliation, PLAN/AUTO/YOLO presets, budget ledger, HTTP/SSE API, attach/detach, triads, skills, memory, MCP, browser automation, computer use, web panel, TUI, multi-user authentication, release workflows.

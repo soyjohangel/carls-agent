@@ -3,6 +3,7 @@ import type { Approval, Artifact, CarlsEvent, Checkpoint, CheckpointManifest, Ru
 import type { CreateRunRequest, ChangeModeRequest, ControlRequest, ResolveApprovalRequest } from '@carls/contracts/api';
 import type { CarlsClient } from '@carls/sdk';
 import { bootId } from '@carls/tools';
+import { Scheduler, type Lease } from '@carls/scheduler';
 
 // The runtime owns the engine and the only SQLite writer. HTTP handlers call
 // these methods; they never touch the repository directly.
@@ -13,6 +14,7 @@ export interface RuntimeOptions {
   startedAt: string;
   /** Injected only by tests; production always uses the configured provider. */
   now?: () => number;
+  maxConcurrentWorkers?: number;
 }
 
 export interface DaemonHealth {
@@ -21,13 +23,16 @@ export interface DaemonHealth {
   acceptingWork: boolean; activeRuns: number; liveProviderVerified: false;
 }
 
-interface ActiveExecution { runId: string; promise: Promise<Run>; controller: AbortController }
+interface ActiveExecution { runId: string; promise: Promise<Run>; controller: AbortController; lease: Lease | null }
 
 export class DaemonRuntime {
   readonly client: CarlsClient;
   private readonly startedAtMs: number;
   private readonly executions = new Map<string, ActiveExecution>();
   private readonly streams = new Set<AbortController>();
+  readonly scheduler: Scheduler;
+  private readonly workerId = `worker_${randomUUID()}`;
+  private readonly queued = new Set<string>();
   private accepting = true;
   private readonly now: () => number;
 
@@ -35,6 +40,7 @@ export class DaemonRuntime {
     this.client = options.client;
     this.startedAtMs = Date.parse(options.startedAt);
     this.now = options.now ?? (() => Date.now());
+    this.scheduler = new Scheduler(this.client.repository.database, { now: this.now, ...(options.maxConcurrentWorkers === undefined ? {} : { maxConcurrentWorkers: options.maxConcurrentWorkers }) });
   }
 
   get repository() { return this.client.repository; }
@@ -61,6 +67,14 @@ export class DaemonRuntime {
   readArtifact(artifactId: string): { artifact: Artifact; content: string } {
     const artifact = this.client.repository.artifact(artifactId);
     return { artifact, content: this.client.repository.artifacts.read(artifact) };
+  }
+  taskQueue(): { tasks: { id: string; runId: string; state: 'pending' | 'running' | 'completed' | 'blocked' | 'failed' | 'cancelled'; priority: number; attempts: number; maxAttempts: number; notBefore: number | null; leaseId: string | null; dependencies: string[] }[]; activeWorkers: number; maxConcurrentWorkers: number } {
+    const rows = this.client.repository.database.db.prepare('SELECT id FROM tasks ORDER BY rowid').all() as { id: string }[];
+    return {
+      tasks: rows.map(row => { const task = this.scheduler.task(row.id); return { ...task, dependencies: this.scheduler.dependencies(task.id) }; }),
+      activeWorkers: this.scheduler.activeWorkerCount(),
+      maxConcurrentWorkers: this.scheduler.maxConcurrentWorkers
+    };
   }
   isTerminal(runId: string): boolean {
     const state = this.getRun(runId).state;
@@ -89,7 +103,8 @@ export class DaemonRuntime {
       ...(request.profile === undefined ? {} : { profile: request.profile }),
       budget
     });
-    this.launch(run.id, false);
+    this.client.repository.database.db.prepare("UPDATE tasks SET state='pending', priority=0, updated_at=? WHERE id=?").run(new Date().toISOString(), run.taskId);
+    this.enqueue(run.id);
     // Detached by default: the run outlives the requesting client.
     if (!request.detach) await this.executions.get(run.id)?.promise;
     return this.getRun(run.id);
@@ -100,7 +115,8 @@ export class DaemonRuntime {
       if (!this.accepting) throw new Error('Daemon is shutting down and not accepting new work');
       const run = this.getRun(runId);
       if (this.executions.has(runId)) return Promise.resolve(run);
-      this.launch(runId, true);
+      this.client.repository.database.db.prepare("UPDATE tasks SET state='pending', not_before=NULL, updated_at=? WHERE id=? AND state NOT IN ('completed','cancelled')").run(new Date().toISOString(), run.taskId);
+      this.enqueue(runId);
       return Promise.resolve(this.getRun(runId));
     }
     return Promise.resolve(this.client.engine.requestControl(runId, request.action, request.actorId));
@@ -116,22 +132,68 @@ export class DaemonRuntime {
     // the CLI acting for them) resumes explicitly. Auto-resume only when the
     // run is idle and waiting, which is the documented headless behaviour.
     const run = this.getRun(approval.runId);
-    if (this.accepting && request.decision === 'allow' && run.state === 'waiting_approval' && !this.executions.has(run.id)) this.launch(run.id, true);
+    if (this.accepting && request.decision === 'allow' && run.state === 'waiting_approval' && !this.executions.has(run.id)) this.enqueue(run.id);
     return Promise.resolve(approval);
   }
 
-  private launch(runId: string, resume: boolean): void {
+  /** Queue a run and try to admit it under the concurrency limit. */
+  private enqueue(runId: string): void {
+    this.queued.add(runId);
+    this.drainQueue();
+  }
+
+  private drainQueue(): void {
+    if (!this.accepting) return;
+    for (const runId of [...this.queued]) {
+      if (this.executions.has(runId)) { this.queued.delete(runId); continue; }
+      const run = this.getRun(runId);
+      const claim = this.scheduler.claimTask(run.taskId, this.workerId);
+      if (!claim) continue; // concurrency limit reached or task not ready
+      this.queued.delete(runId);
+      this.launch(runId, claim.lease);
+    }
+  }
+
+  private launch(runId: string, lease: Lease): void {
     if (this.executions.has(runId)) return;
     const controller = new AbortController();
-    const promise = (resume ? this.client.resume(runId) : this.client.engine.execute(runId))
+    const heartbeat = setInterval(() => {
+      try { this.scheduler.leases.heartbeat(lease); }
+      catch { controller.abort(new Error('Task lease lost')); }
+    }, 5000);
+    heartbeat.unref();
+    const promise = this.client.resume(runId)
       .catch((error: unknown) => {
         // Execution errors are already persisted by the engine as blocked/failed.
         // Swallow here so an unhandled rejection cannot kill the daemon.
         process.stderr.write(`[carls] run ${runId} execution error: ${error instanceof Error ? error.message : String(error)}\n`);
         return this.getRun(runId);
       })
-      .finally(() => { this.executions.delete(runId); this.repository.database.maybeCheckpoint(); });
-    this.executions.set(runId, { runId, promise, controller });
+      .then(result => {
+        clearInterval(heartbeat);
+        this.settleTask(lease, result);
+        return result;
+      })
+      .finally(() => {
+        this.executions.delete(runId);
+        this.repository.database.maybeCheckpoint();
+        this.drainQueue();
+      });
+    this.executions.set(runId, { runId, promise, controller, lease });
+  }
+
+  /** Map the durable run state onto the task queue outcome. */
+  private settleTask(lease: Lease, run: Run): void {
+    try {
+      if (run.state === 'completed') { this.scheduler.complete(lease); return; }
+      if (run.state === 'cancelled' || run.state === 'failed') { this.scheduler.fail(lease, { message: run.blockReason ?? 'Run failed', status: 400 }); return; }
+      if (run.state === 'blocked') { this.scheduler.fail(lease, { effectClass: 'external', message: run.blockReason ?? 'Blocked for review' }); return; }
+      // waiting_approval / paused: release the worker without consuming an attempt outcome.
+      this.scheduler.leases.release(lease);
+      this.client.repository.database.db.prepare("UPDATE tasks SET state='pending', lease_id=NULL, updated_at=? WHERE id=?").run(new Date().toISOString(), lease.taskId);
+    } catch (error) {
+      process.stderr.write(`[carls] task settlement failed for ${lease.taskId}: ${error instanceof Error ? error.message : String(error)}\n`);
+    }
   }
 
   /** Graceful drain: stop accepting, cancel in-flight tools within a deadline, persist, close. */
@@ -162,4 +224,3 @@ export class DaemonRuntime {
   close(): void { this.client.close(); }
 }
 
-export function newWorkerId(): string { return `worker_${randomUUID()}`; }

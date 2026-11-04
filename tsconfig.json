@@ -8,6 +8,9 @@
       "path": "packages/design"
     },
     {
+      "path": "packages/scheduler"
+    },
+    {
       "path": "packages/storage"
     },
     {
