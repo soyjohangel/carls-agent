@@ -63,11 +63,15 @@ Six dimensions are accounted per run (turns, tool calls, wall time, reported tok
 
 Campaign contracts (`TaskSpec`, `WorkerResult`, `ExecutionEvidence`), the complexity router, campaign admission control, permission intersection and evidence-based result validation are implemented and deterministically tested. Specialists are ordinary scheduler tasks; concurrency caps are counted from persisted leases and survive restart.
 
-**Not yet done:** campaigns are not wired into the daemon run loop and have no CLI surface; there is no end-to-end campaign execution, no automated reviewer/integrator hand-off, and no live-model team. A deterministic test proves the coordination system, **not** the quality of a real model team. 3.2-3.6 are not started.
+Campaigns are now wired into the daemon (3.1b): the coordinator runs as an ordinary run forced into `plan` mode, its persisted plan becomes child runs and tasks in the existing scheduler, pause/cancel/resume propagate, and the aggregated campaign budget pauses on exhaustion. The CLI exposes `carls campaign start|status|tasks|pause|resume|cancel` with versioned JSON.
+
+**Not yet done:** `WorkerResult` validation is not connected to child settlement (a child still completes on run state alone); no automated reviewer/integrator hand-off; no per-child budget (aggregate only); no `campaignId` on events and no aggregated campaign stream; a real model that does not return valid JSON fails the campaign instead of retrying; no live-model team. A deterministic test proves the coordination system, **not** the quality of a real model team. 3.2-3.6 are not started.
 
 ## Credential handling (recorded exception)
 
-The `gh` OAuth token is stored on disk by `gh` itself (`~/.config/gh/hosts.yml`, mode 0600). An earlier Phase 2 claim that it was "never written to disk" was **incorrect** and is retracted in `docs/phase2-acceptance-addendum.md`. The token was also transmitted to a remote host to unblock a private clone; current rules forbid that. The operator elected to record it as an accepted exception rather than rotate. The remote host is excluded from Phase 3.
+**Update (3.1b):** the remote host's credential copy was destroyed and verified gone, and this host's token was moved to `GH_CONFIG_DIR=/tmp/.carls-gh` (0600), outside the persisted snapshot path. A sandbox restart was observed to restore `~/.config/gh/hosts.yml` with mode **0644** and to strip executable bits, so relying on `chmod 600` inside the workspace is not safe here. The ShareLLM key remains **unrotated** by operator choice and must be treated as compromised.
+
+Historically, the `gh` OAuth token was stored on disk by `gh` itself (`~/.config/gh/hosts.yml`). An earlier Phase 2 claim that it was "never written to disk" was **incorrect** and is retracted in `docs/phase2-acceptance-addendum.md`. The token was also transmitted to a remote host to unblock a private clone; current rules forbid that. The operator elected to record it as an accepted exception rather than rotate. The remote host is excluded from Phase 3.
 
 The ShareLLM key used for the opt-in annex was pasted into chat by the operator and is therefore exposed in conversation history; it should be rotated. It was never committed, and the temporary 0600 file outside the workspace was destroyed after use.
 

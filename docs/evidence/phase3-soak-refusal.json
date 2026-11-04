@@ -1,0 +1,27 @@
+{
+  "validity": "INVALID",
+  "measurementValidity": "INVALID",
+  "outcome": "NOT_RUN",
+  "invalidReasons": [
+    "available memory 1508 MiB is below 999999 MiB"
+  ],
+  "precondition": {
+    "idle": false,
+    "metrics": {
+      "cpuCount": 2,
+      "load1": 0.05,
+      "loadPerCpu": 0.03,
+      "totalMiB": 1983,
+      "availableMiB": 1508
+    },
+    "thresholds": {
+      "maxLoadPerCpu": 0.5,
+      "minAvailableMiB": 999999
+    },
+    "reasons": [
+      "available memory 1508 MiB is below 999999 MiB"
+    ]
+  },
+  "startedAt": "2026-11-04T20:01:23.094Z",
+  "durationS": 0
+}

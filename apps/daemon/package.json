@@ -34,6 +34,8 @@
     "@carls/tools": "workspace:*",
     "fastify": "5.12.8",
     "zod": "4.6.7",
-    "@carls/scheduler": "workspace:*"
+    "@carls/scheduler": "workspace:*",
+    "@carls/sandbox": "workspace:*",
+    "@carls/orchestration": "workspace:*"
   }
 }

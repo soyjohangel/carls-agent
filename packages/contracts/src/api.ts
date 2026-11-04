@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { idSchema, modeSchema, runSchema, approvalSchema, artifactSchema, toolInvocationSchema, eventSchema, checkpointSchema, checkpointManifestSchema } from './index.js';
+import { campaignStateSchema, campaignBudgetSchema } from './orchestration.js';
 
 // Versioned HTTP contract between the daemon and any client. The CLI is a client:
 // it never opens SQLite. Every request and response body is validated here.
@@ -146,3 +147,79 @@ export const jsonSchemaForApi = (): Record<string, unknown> => ({
   control: z.toJSONSchema(controlRequestSchema, { target: 'draft-2020-12', io: 'input' }),
   changeMode: z.toJSONSchema(changeModeRequestSchema, { target: 'draft-2020-12', io: 'input' })
 });
+
+// ---- Campaigns (Phase 3.1b) ----
+
+export const startCampaignRequestSchema = z.object({
+  objective: z.string().min(1).max(20_000),
+  mode: modeSchema,
+  budget: z.object({
+    maxToolCalls: z.number().int().positive().nullable().optional(),
+    maxTokens: z.number().int().positive().nullable().optional(),
+    maxWallMs: z.number().int().positive().nullable().optional(),
+    maxDiskBytes: z.number().int().positive().nullable().optional()
+  }).strict().optional(),
+  workerLimit: z.number().int().min(1).max(3).optional()
+}).strict();
+export type StartCampaignRequest = z.infer<typeof startCampaignRequestSchema>;
+
+export const campaignBudgetStatusSchema = z.object({
+  dimension: z.enum(['toolCalls', 'tokens', 'wallMs', 'diskBytes']),
+  used: z.number(), limit: z.number().nullable(), ratio: z.number().nullable(),
+  state: z.enum(['ok', 'warning', 'exhausted', 'unlimited'])
+}).strict();
+
+export const campaignViewSchema = z.object({
+  id: idSchema,
+  state: campaignStateSchema,
+  objective: z.string(),
+  mode: modeSchema,
+  coordinatorRunId: idSchema,
+  pauseReason: z.string().nullable(),
+  workerLimit: z.number().int(),
+  activeSpecialists: z.number().int(),
+  globalSpecialistLimit: z.number().int(),
+  budget: campaignBudgetSchema,
+  budgetStatus: z.object({
+    statuses: z.array(campaignBudgetStatusSchema),
+    exhausted: z.array(z.enum(['toolCalls', 'tokens', 'wallMs', 'diskBytes'])),
+    costUsd: z.number().nullable(),
+    costKnown: z.boolean()
+  }).strict(),
+  executionBlocked: z.boolean(),
+  executionBlockedReason: z.string().nullable(),
+  createdAt: z.string()
+}).strict();
+
+export const campaignStartedSchema = ok(z.object({
+  campaignId: idSchema, coordinatorRunId: idSchema, state: campaignStateSchema
+}).strict());
+export const campaignResponseSchema = ok(campaignViewSchema);
+export const campaignListSchema = ok(z.object({ campaigns: z.array(campaignViewSchema) }).strict());
+
+export const campaignControlRequestSchema = z.object({
+  action: z.enum(['pause', 'resume', 'cancel']),
+  actorId: z.string().min(1).max(200),
+  reason: z.string().min(1).max(2000)
+}).strict();
+export type CampaignControlRequest = z.infer<typeof campaignControlRequestSchema>;
+
+export const campaignBudgetRequestSchema = z.object({
+  maxToolCalls: z.number().int().positive().optional(),
+  maxTokens: z.number().int().positive().optional(),
+  maxWallMs: z.number().int().positive().optional(),
+  maxDiskBytes: z.number().int().positive().optional(),
+  actorId: z.string().min(1).max(200),
+  reason: z.string().min(1).max(2000)
+}).strict();
+
+export const campaignTaskListSchema = ok(z.object({
+  tasks: z.array(z.object({
+    taskId: idSchema, runId: idSchema,
+    role: z.enum(['coordinator', 'worker', 'reviewer', 'integrator']),
+    state: z.enum(['pending', 'running', 'completed', 'blocked', 'failed', 'cancelled']),
+    wave: z.number().int(), dependencies: z.array(idSchema), objective: z.string()
+  }).strict())
+}).strict());
+
+export const campaignIdParamSchema = z.object({ campaignId: idSchema }).strict();

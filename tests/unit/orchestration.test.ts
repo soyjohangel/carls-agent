@@ -6,7 +6,7 @@ import { Database } from '@carls/storage';
 import { LeaseManager, Scheduler } from '@carls/scheduler';
 import type { ExecutionEvidence, TaskSpec } from '@carls/contracts';
 import {
-  CampaignRegistry, DelegationDepthError, intersectPermissions, mayWrite, patternCoveredBy,
+  CampaignRegistry, CampaignLifecycle, DelegationDepthError, intersectPermissions, mayWrite, patternCoveredBy,
   routeTask, validateWorkerResult, type RunPermissions
 } from '@carls/orchestration';
 
@@ -22,12 +22,13 @@ function fixture(globalSpecialistLimit?: number) {
   const leases = new LeaseManager(database, { ttlMs: 5000, now: clock.now });
   const scheduler = new Scheduler(database, { leases, now: clock.now, maxConcurrentWorkers: 3 });
   const registry = new CampaignRegistry(database, scheduler, { now: clock.now, ...(globalSpecialistLimit === undefined ? {} : { globalSpecialistLimit }) });
+  const lifecycle = new CampaignLifecycle(database, scheduler, clock.now);
   const now = new Date(clock.now()).toISOString();
   database.db.prepare('INSERT INTO workspaces(id,root,created_at) VALUES (?,?,?)').run('ws', '/tmp/orch', now);
   database.db.prepare('INSERT INTO sessions(id,workspace_id,created_at) VALUES (?,?,?)').run('sess', 'ws', now);
   database.db.prepare('INSERT INTO runs(id,workspace_id,session_id,data,state,updated_at) VALUES (?,?,?,?,?,?)').run('run1', 'ws', 'sess', '{}', 'running', now);
   cleanups.push(() => { database.close(); rmSync(dir, { recursive: true, force: true }); });
-  return { database, scheduler, leases, registry, clock, dir };
+  return { database, scheduler, leases, registry, lifecycle, clock, dir };
 }
 
 function addTask(database: Database, taskId: string): void {
@@ -85,8 +86,9 @@ describe('complexity router', () => {
 
 describe('campaign concurrency', () => {
   test('four ready tasks never produce four simultaneous workers', () => {
-    const { database, registry } = fixture();
+    const { database, registry, lifecycle } = fixture();
     const campaign = registry.createCampaign('run1');
+    lifecycle.setState(campaign.id, 'active');
     for (const id of ['t1', 't2', 't3', 't4']) { addTask(database, id); registry.addTask(campaign.id, spec({ id, campaignId: campaign.id })); }
 
     const admitted = ['t1', 't2', 't3', 't4'].map(id => registry.admit(id, `worker-${id}`));
@@ -99,8 +101,9 @@ describe('campaign concurrency', () => {
   });
 
   test('the limit still holds after a restart because it is counted from persisted leases', () => {
-    const { database, registry, clock, dir } = fixture();
+    const { database, registry, lifecycle, clock, dir } = fixture();
     const campaign = registry.createCampaign('run1');
+    lifecycle.setState(campaign.id, 'active');
     for (const id of ['t1', 't2', 't3', 't4']) { addTask(database, id); registry.addTask(campaign.id, spec({ id, campaignId: campaign.id })); }
     for (const id of ['t1', 't2', 't3']) expect(registry.admit(id, `w-${id}`)).not.toBeNull();
 
@@ -109,6 +112,7 @@ describe('campaign concurrency', () => {
     const leases2 = new LeaseManager(database, { ttlMs: 5000, now: clock.now });
     const scheduler2 = new Scheduler(database, { leases: leases2, now: clock.now, maxConcurrentWorkers: 3 });
     const restarted = new CampaignRegistry(database, scheduler2, { now: clock.now });
+    expect(new CampaignLifecycle(database, scheduler2, clock.now).state(campaign.id)).toBe('active');
     expect(restarted.activeSpecialists(campaign.id)).toBe(3);
     expect(restarted.admit('t4', 'w-t4')).toBeNull();
 
@@ -120,9 +124,10 @@ describe('campaign concurrency', () => {
   });
 
   test('an additional global cap binds across independent campaigns', () => {
-    const { database, registry } = fixture(2);
+    const { database, registry, lifecycle } = fixture(2);
     const a = registry.createCampaign('run1');
     const b = registry.createCampaign('run1');
+    lifecycle.setState(a.id, 'active'); lifecycle.setState(b.id, 'active');
     addTask(database, 'a1'); registry.addTask(a.id, spec({ id: 'a1', campaignId: a.id }));
     addTask(database, 'a2'); registry.addTask(a.id, spec({ id: 'a2', campaignId: a.id }));
     addTask(database, 'b1'); registry.addTask(b.id, spec({ id: 'b1', campaignId: b.id }));
@@ -136,8 +141,9 @@ describe('campaign concurrency', () => {
   });
 
   test('descendants consume the same campaign budget as their parent', () => {
-    const { database, registry } = fixture();
+    const { database, registry, lifecycle } = fixture();
     const campaign = registry.createCampaign('run1', 2, 3);
+    lifecycle.setState(campaign.id, 'active');
     addTask(database, 'p'); registry.addTask(campaign.id, spec({ id: 'p', campaignId: campaign.id }));
     addTask(database, 'c1'); registry.addTask(campaign.id, spec({ id: 'c1', campaignId: campaign.id, parentTaskId: 'p' }));
     addTask(database, 'c2'); registry.addTask(campaign.id, spec({ id: 'c2', campaignId: campaign.id, parentTaskId: 'p' }));

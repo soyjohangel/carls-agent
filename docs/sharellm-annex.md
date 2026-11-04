@@ -9,13 +9,19 @@ Fecha: 2026-11-04. Anexo **independiente** de la Fase 3. No integra nada por def
 
 Dos hallazgos gobiernan la conclusión:
 
-1. **El coste no es cero.** `qwen3.8-flash` devolvió `usage.cost = 0.00002898` USD en una
-   petición y `0.00003444` en otra, mientras `/v1/dashboard/billing/usage` seguía
-   diciendo `total_usage: 0`. El contador de la cuenta **no refleja** el coste por
-   petición. Ausencia de saldo mostrado ≠ ausencia de cobro.
+1. **El coste no es cero, y `usage.cost` es la fuente de verdad.** `qwen3.8-flash`
+   devolvió `usage.cost = 0.00002898` USD en una petición y `0.00003444` en otra,
+   mientras `/v1/dashboard/billing/usage` seguía diciendo `total_usage: 0`.
+   **El contador agregado de la cuenta NO es autoritativo y no debe usarse para
+   decidir si una petición es gratuita.** La única señal fiable observada es
+   `usage.cost` / `usage.cost_details.total_cost` en la propia respuesta. Ausencia
+   de saldo mostrado ≠ ausencia de cobro.
 2. **HTTP 200 no es éxito.** Dos de seis pruebas devolvieron `200` con
-   `finish_reason: "length"` y contenido vacío o sin tool call, porque los *reasoning
-   tokens* consumieron todo el presupuesto de salida.
+   `finish_reason: "length"` y salida inservible (contenido vacío o ausencia de tool
+   call), porque los *reasoning tokens* consumieron todo el presupuesto de salida.
+   **Esas dos pruebas están FALLADAS, no «inconclusas».** Un 200 con salida
+   inservible no supera la prueba, cualquiera que sea la causa. El motivo se
+   documenta para no confundirlo con falta de soporte, pero el veredicto es fallo.
 
 ## Gestión de la credencial
 
@@ -23,8 +29,12 @@ Dos hallazgos gobiernan la conclusión:
 - Alojamiento temporal en `/tmp` con modo `0600`, fuera del workspace y de los
   snapshots; **eliminada** al terminar (`shred -u`).
 - La clave fue pegada por el operador en el chat, por lo que **está expuesta en el
-  historial de la conversación**. Se recomienda **rotarla**. No se ha copiado a
-  commits, fixtures, evidencia ni memoria.
+  historial de la conversación**. No se ha copiado a commits, fixtures, evidencia
+  ni memoria.
+- **Estado de rotación: PENDIENTE (excepción abierta).** El operador indicó el
+  2026-11-04 que aún no la ha rotado y que lo hará él. No tengo acceso a su panel
+  para revocarla, y en la rebanada 3.1b no se usa la clave para nada. **Mientras no
+  se confirme la rotación, esta credencial debe considerarse comprometida.**
 - Verificado: `grep` del prefijo de la clave en el repo → sin coincidencias.
 
 ## Autorización y presupuesto
@@ -54,7 +64,7 @@ son afirmaciones legítimas. Las latencias son orientativas, no un benchmark.
 | Modelo | Estado gratuito | Texto | Streaming | Tool calling | Salida estructurada | Latencia (texto / stream / tools) | Errores |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `glm-5.3-flash` | **No confirmado**; sin campo `cost` en usage | **FALLO** — 200, contenido vacío, `finish=length` | **PASA** — 14 chunks, `finish=stop`, `[DONE]` | **PASA** — `add`, args `{a:2,b:3}` | No probada | 31 766 / 599 / 1 554 ms | Truncado por reasoning |
-| `qwen3.8-flash` | **NO gratuito** — `cost` > 0 medido | **PASA** — `PROBE_OK`, `finish=stop` | **PASA** — 20 chunks, `finish=stop`, `[DONE]` | **INCONCLUSO** — sin tool call, `finish=length` | No probada | 18 609 / 1 190 / 2 602 ms | Truncado por reasoning |
+| `qwen3.8-flash` | **NO gratuito** — `cost` > 0 medido | **PASA** — `PROBE_OK`, `finish=stop` | **PASA** — 20 chunks, `finish=stop`, `[DONE]` | **FALLA** — sin tool call, `finish=length` | No probada | 18 609 / 1 190 / 2 602 ms | Truncado por reasoning |
 
 Evidencia cruda: `docs/evidence/sharellm-probe.json`. Reproducible con:
 
@@ -71,8 +81,10 @@ SHARELLM_API_KEY=... node scripts/probe-provider.mjs \
   `max_tokens` insuficiente para un modelo con razonamiento. Con 64 tokens de salida,
   cualquier modelo de razonamiento puede devolver 200 y cuerpo vacío.
 - **`qwen3.8-flash` sin tool call**: mismo patrón, `finish_reason: "length"`.
-  Clasificado **inconcluso**, *no* «no soportado»: la prueba no llegó a emitir la
-  llamada. Afirmar incompatibilidad de tools aquí sería inventar un resultado.
+  **Veredicto: FALLA.** La prueba pedía una tool call y no la hubo; la causa
+  (truncado por reasoning) no convierte un fallo en empate. Lo que **no** queda
+  demostrado es que el modelo *no soporte* tools: afirmar incompatibilidad sería
+  inventar un resultado. «Falla la prueba» y «no soportado» son cosas distintas.
 - **Streaming sí funciona en ambos**, con `finish_reason` correcto y terminador
   `[DONE]`. Es la señal de integración más sólida obtenida.
 

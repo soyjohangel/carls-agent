@@ -4,6 +4,8 @@ import type { CreateRunRequest, ChangeModeRequest, ControlRequest, ResolveApprov
 import type { CarlsClient } from '@carls/sdk';
 import { bootId } from '@carls/tools';
 import { Scheduler, type Lease } from '@carls/scheduler';
+import { BubblewrapBackend } from '@carls/sandbox';
+import { CampaignService, type StartCampaignRequest, type CampaignView, type CampaignBudgetChanges } from './campaigns.js';
 
 // The runtime owns the engine and the only SQLite writer. HTTP handlers call
 // these methods; they never touch the repository directly.
@@ -31,6 +33,7 @@ export class DaemonRuntime {
   private readonly executions = new Map<string, ActiveExecution>();
   private readonly streams = new Set<AbortController>();
   readonly scheduler: Scheduler;
+  readonly campaigns: CampaignService;
   private readonly workerId = `worker_${randomUUID()}`;
   private readonly queued = new Set<string>();
   private accepting = true;
@@ -41,6 +44,33 @@ export class DaemonRuntime {
     this.startedAtMs = Date.parse(options.startedAt);
     this.now = options.now ?? (() => Date.now());
     this.scheduler = new Scheduler(this.client.repository.database, { now: this.now, ...(options.maxConcurrentWorkers === undefined ? {} : { maxConcurrentWorkers: options.maxConcurrentWorkers }) });
+    this.campaigns = new CampaignService({
+      client: this.client, scheduler: this.scheduler, now: this.now,
+      enqueue: runId => { this.enqueue(runId); },
+      isolation: () => {
+        try { const probe = new BubblewrapBackend().probe(); return { available: probe.available, reason: probe.available ? null : 'sandbox probe reports unavailable' }; }
+        catch (error) { return { available: false, reason: error instanceof Error ? error.message : String(error) }; }
+      }
+    });
+  }
+
+  // ---- campaigns (HTTP surface delegates here; the service owns the logic) ----
+  startCampaign(request: StartCampaignRequest): { campaignId: string; coordinatorRunId: string; state: string } {
+    if (!this.accepting) throw new Error('Daemon is shutting down and not accepting new work');
+    const started = this.campaigns.start(request);
+    return { campaignId: started.campaignId, coordinatorRunId: started.coordinatorRun.id, state: this.campaigns.lifecycle.state(started.campaignId) };
+  }
+  campaignStatus(campaignId: string): CampaignView { return this.campaigns.status(campaignId); }
+  campaignList(): CampaignView[] { return this.campaigns.list(); }
+  campaignTasks(campaignId: string) { return this.campaigns.tasks(campaignId); }
+  pauseCampaign(campaignId: string, reason: string): CampaignView { return this.campaigns.pause(campaignId, reason); }
+  resumeCampaign(campaignId: string): CampaignView {
+    if (!this.accepting) throw new Error('Daemon is shutting down and not accepting new work');
+    return this.campaigns.resume(campaignId);
+  }
+  cancelCampaign(campaignId: string, reason: string): CampaignView { return this.campaigns.cancel(campaignId, reason); }
+  increaseCampaignBudget(campaignId: string, changes: CampaignBudgetChanges, actorId: string, reason: string): CampaignView {
+    return this.campaigns.increaseBudget(campaignId, changes, actorId, reason);
   }
 
   get repository() { return this.client.repository; }
@@ -163,8 +193,17 @@ export class DaemonRuntime {
     for (const runId of [...this.queued]) {
       if (this.executions.has(runId)) { this.queued.delete(runId); continue; }
       const run = this.getRun(runId);
-      const claim = this.scheduler.claimTask(run.taskId, this.workerId);
-      if (!claim) continue; // concurrency limit reached or task not ready
+      const campaignId = this.campaigns.campaignForTask(run.taskId);
+      let claim: { lease: Lease } | null;
+      if (campaignId !== null) {
+        // Budget is re-checked before every admission, so exhaustion pauses the
+        // campaign even if no child happened to settle at the moment it ran out.
+        this.campaigns.enforceBudget(campaignId);
+        claim = this.campaigns.registry.admit(run.taskId, this.workerId);
+      } else {
+        claim = this.scheduler.claimTask(run.taskId, this.workerId);
+      }
+      if (!claim) continue; // concurrency limit, campaign paused, or task not ready
       this.queued.delete(runId);
       this.launch(runId, claim.lease);
     }
@@ -188,6 +227,9 @@ export class DaemonRuntime {
       .then(result => {
         clearInterval(heartbeat);
         this.settleTask(lease, result);
+        try { this.campaigns.onRunSettled(result); }
+        catch (error) { process.stderr.write(`[carls] campaign settlement failed for ${result.id}: ${error instanceof Error ? error.message : String(error)}\n`); }
+        this.drainQueue();
         return result;
       })
       .finally(() => {

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { taskSpecSchema, type AgentRole, type TaskSpec } from '@carls/contracts';
 import type { Database } from '@carls/storage';
 import type { Lease, Scheduler } from '@carls/scheduler';
+import { campaignStateSchema, type CampaignState } from './lifecycle.js';
 
 // Campaigns add admission control ON TOP of the existing scheduler. They do not
 // create a second queue, a second daemon or a second permission system:
@@ -90,6 +91,20 @@ export class CampaignRegistry {
     return { spec, depth };
   }
 
+  stateOf(campaignId: string): CampaignState {
+    const row = this.database.db.prepare('SELECT state FROM campaigns WHERE id=?').get(campaignId) as { state: string } | undefined;
+    if (!row) throw new Error(`campaign not found: ${campaignId}`);
+    return campaignStateSchema.parse(row.state);
+  }
+
+  /** Register the coordinator task of a freshly created campaign. */
+  attachCoordinator(campaignId: string, spec: TaskSpec): void {
+    if (spec.role !== 'coordinator') throw new Error('the campaign root must have the coordinator role');
+    this.addTask(campaignId, spec);
+    this.database.db.prepare('UPDATE campaigns SET coordinator_task_id=?, updated_at=? WHERE id=?')
+      .run(spec.id, new Date(this.now()).toISOString(), campaignId);
+  }
+
   spec(taskId: string): TaskSpec {
     const row = this.database.db.prepare('SELECT spec FROM campaign_tasks WHERE task_id=?').get(taskId) as { spec: string } | undefined;
     if (!row) throw new Error(`task ${taskId} has no campaign spec`);
@@ -132,6 +147,13 @@ export class CampaignRegistry {
   admit(taskId: string, workerId: string): { lease: Lease; spec: TaskSpec } | null {
     const membership = this.database.db.prepare('SELECT campaign_id,role,depth FROM campaign_tasks WHERE task_id=?').get(taskId) as MembershipRow | undefined;
     if (!membership) throw new Error(`task ${taskId} is not campaign work; use the scheduler directly`);
+
+    // A paused, cancelled or finished campaign admits nothing. Read from SQLite
+    // on every claim, so pause takes effect for the next claim and survives restart.
+    const state = this.stateOf(membership.campaign_id);
+    if (state !== 'active' && state !== 'planning') return null;
+    // While planning, only the coordinator may run; children do not exist yet.
+    if (state === 'planning' && membership.role !== 'coordinator') return null;
 
     const isSpecialist = membership.role !== 'coordinator';
     if (isSpecialist) {

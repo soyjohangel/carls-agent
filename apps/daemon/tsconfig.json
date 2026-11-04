@@ -25,6 +25,12 @@
     },
     {
       "path": "../../packages/scheduler"
+    },
+    {
+      "path": "../../packages/sandbox"
+    },
+    {
+      "path": "../../packages/orchestration"
     }
   ]
 }

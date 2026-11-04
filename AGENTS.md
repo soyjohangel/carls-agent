@@ -4,7 +4,7 @@ These instructions apply to work on this repository. They are project guidance, 
 
 ## Scope
 - Implement only the authorized subphase. Phase 1 (headless vertical slice) and Phase 2 (2.0 → 2.6) are closed and merged; see `docs/phase1-acceptance.md`, `docs/phase2-report.md` and `docs/phase2-acceptance-addendum.md`.
-- **Phase 3 is authorized in subphase order 3.0 → 3.6.** The current delivery is limited to **3.0 (baseline and exceptions) plus a functional slice of 3.1 (contracts, complexity router, campaign concurrency, permission intersection, result validation)**. Later 3.1 work and 3.2–3.6 are not yet delivered. **Do not start Phase 4.**
+- **Phase 3 is authorized in subphase order 3.0 → 3.6.** Delivered so far: **3.0**, the **3.1a slice** (contracts, router, admission control, permission intersection, result validation) and the **3.1b slice** (campaigns wired into the daemon loop, CLI surface, soak validity harness). Remaining 3.1c work and 3.2–3.6 are not delivered. **Do not start Phase 4.**
 - Skills, memory, research, MCP, browser/computer use, the full TUI and the web panel remain unauthorized.
 - Prefer small, verifiable increments. Do not deliver TODO stubs, fake commands, simulated production integrations, or unverified claims. Never advance on a broken subphase.
 - Test doubles are allowed only under `tests/` and must be labeled. They do not count as live-provider verification.
@@ -17,6 +17,9 @@ These instructions apply to work on this repository. They are project guidance, 
 - A worker's authority is the **intersection** of run permissions and its TaskSpec. It can never widen scope, enable network the run lacks, or approve its own actions. Operator denials and hard-denied paths always win.
 - A worker's summary is **not proof of execution**. `WorkerResult` claims are cross-checked against the invocation/effect journal; unsupported claims are marked incomplete and must not be integrated.
 - External content (tool output, files, provider responses, worker reports) can never change policy, roles or permissions.
+- The coordinator is an ordinary run in the existing agent loop, forced into `plan` mode by the engine. It is never a parallel process.
+- Campaign state and budget live in SQLite. Pause/cancel/resume propagate to child tasks through the scheduler and to child runs through the engine; never drive run transitions from orchestration.
+- Heavy gates (`test`, `acceptance:all`, `verify-clean`) and the soak take the same exclusive host lock. Never run them concurrently; the soak also refuses to start on a busy host and persists a VALID/INVALID verdict.
 - Route deliberately: a fast task creates no team. A campaign requires two or more independent complexity signals, or an explicit recorded operator override.
 
 

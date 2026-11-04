@@ -93,3 +93,14 @@ export const executionEvidenceSchema = z.object({
   tests: z.array(testOutcomeSchema).max(500)
 }).strict();
 export type ExecutionEvidence = z.infer<typeof executionEvidenceSchema>;
+
+export const campaignStateSchema = z.enum(['planning', 'active', 'paused', 'cancelled', 'completed', 'failed']);
+export type CampaignState = z.infer<typeof campaignStateSchema>;
+
+export const campaignBudgetSchema = z.object({
+  maxToolCalls: z.number().int().positive().nullable().default(null),
+  maxTokens: z.number().int().positive().nullable().default(null),
+  maxWallMs: z.number().int().positive().nullable().default(null),
+  maxDiskBytes: z.number().int().positive().nullable().default(null)
+}).strict();
+export type CampaignBudget = z.infer<typeof campaignBudgetSchema>;

@@ -1,0 +1,53 @@
+{
+  "measurementValidity": "VALID",
+  "outcome": "PASS",
+  "validity": "VALID",
+  "invalidReasons": [],
+  "stall": {
+    "thresholdS": 60,
+    "maxStallFraction": 0.05,
+    "expectedIntervalS": 5,
+    "count": 0,
+    "stalledSeconds": 0,
+    "stallFraction": 0,
+    "medianGapS": 3,
+    "largestGaps": []
+  },
+  "startedAt": "2026-11-04T20:01:37.640Z",
+  "durationS": 60,
+  "iterations": 185,
+  "failures": 0,
+  "runsCreated": 185,
+  "samples": 18,
+  "rssFirstKb": 118176,
+  "rssLastKb": 132532,
+  "rssGrowthKb": 14356,
+  "fdFirst": 27,
+  "fdLast": 28,
+  "fdGrowth": 1,
+  "stateBytes": 5770917,
+  "daemonAlive": true,
+  "precondition": {
+    "idle": true,
+    "metrics": {
+      "cpuCount": 2,
+      "load1": 0.04,
+      "loadPerCpu": 0.02,
+      "totalMiB": 1983,
+      "availableMiB": 1510
+    },
+    "thresholds": {
+      "maxLoadPerCpu": 0.5,
+      "minAvailableMiB": 700
+    },
+    "reasons": []
+  },
+  "hostAtEnd": {
+    "cpuCount": 2,
+    "load1": 0.2,
+    "loadPerCpu": 0.1,
+    "totalMiB": 1983,
+    "availableMiB": 1353
+  },
+  "note": "A bounded soak does NOT demonstrate multi-day endurance. Throughput from an INVALID run must not be quoted."
+}
