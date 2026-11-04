@@ -1,0 +1,22 @@
+PASS  engine reached the real validation command — supervised process registered
+PASS  validation executed exactly once before the kill — 1 run(s)
+PASS  started + idempotency key are durable BEFORE the effect completes — 1 started invocation(s)
+PASS  the interrupted invocation is the validation process — class=process
+PASS  idempotency key persisted for the in-flight effect
+PASS  the patch was already confirmed before the kill
+PASS  patch effect is present on disk
+PASS  engine process was SIGKILLed — signal=SIGKILL
+PASS  after the crash the effect is still recorded as started — started
+PASS  a live lease from the dead engine is not stolen immediately
+PASS  the stale claim records the dead pid — pid=31098
+      waiting 30s for the crashed engine's lease to expire
+PASS  interrupted process effect resolved to AMBIGUOUS — ambiguous
+PASS  run ended BLOCKED for review, not silently continued — blocked
+PASS  block reason explains the ambiguity — Process invocation was interrupted after start; it is not re-run automatically
+PASS  validation was NOT executed a second time — 1 -> 1
+PASS  confirmed patch was NOT applied again
+PASS  patch remains confirmed exactly once
+PASS  effect.ambiguous event persisted
+PASS  recovery.reconciled event persisted
+
+19/19 checks passed

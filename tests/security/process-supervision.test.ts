@@ -46,12 +46,13 @@ describe('process supervision with real processes', () => {
     expect(record.startTicks).toBeTruthy();
     expect(processAlive(tree.pid)).toBe(true);
 
+    const { readFileSync, existsSync } = await import('node:fs');
+    // The grandchild must exist BEFORE we terminate, or the race is unwinnable.
+    expect(await waitFor(() => existsSync(tree.grandchildMarker) && readFileSync(tree.grandchildMarker, 'utf8').trim().length > 0)).toBe(true);
     const result = await supervisor.terminate(record.id, 300);
     expect(result.verified).toBe(true);
     expect(processAlive(tree.pid)).toBe(false);
     // The grandchild must be gone too, proving a GROUP kill rather than a single PID kill.
-    const { readFileSync, existsSync } = await import('node:fs');
-    expect(await waitFor(() => existsSync(tree.grandchildMarker))).toBe(true);
     const grandchild = Number(readFileSync(tree.grandchildMarker, 'utf8').trim());
     expect(Number.isInteger(grandchild) && grandchild > 0).toBe(true);
     expect(await waitFor(() => !processAlive(grandchild))).toBe(true);
@@ -94,6 +95,8 @@ describe('process supervision with real processes', () => {
     const reusedRecord = supervisor.register({ invocationId: 'inv_1', runId, pid: reused.pid, command: 'reused' });
     repository.database.db.prepare('UPDATE processes SET start_ticks=? WHERE id=?').run('1', reusedRecord.id);
 
+    const { existsSync: markerExists } = await import('node:fs');
+    expect(await waitFor(() => markerExists(orphan.grandchildMarker) && markerExists(reused.grandchildMarker))).toBe(true);
     const outcomes = await reconcileProcesses(repository, { policy: 'kill', graceMs: 300 });
     expect(outcomes).toHaveLength(2);
     expect(outcomes.find(item => item.record.id === orphanRecord.id)?.action).toBe('terminated');
