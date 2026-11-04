@@ -218,7 +218,19 @@ export const campaignTaskListSchema = ok(z.object({
     taskId: idSchema, runId: idSchema,
     role: z.enum(['coordinator', 'worker', 'reviewer', 'integrator']),
     state: z.enum(['pending', 'running', 'completed', 'blocked', 'failed', 'cancelled']),
-    wave: z.number().int(), dependencies: z.array(idSchema), objective: z.string()
+    wave: z.number().int(), dependencies: z.array(idSchema), objective: z.string(),
+    validation: z.object({
+      accepted: z.boolean(),
+      state: z.string(),
+      reasons: z.array(z.object({ code: z.string(), detail: z.string() }).strict()),
+      evidence: z.object({
+        invocations: z.number().int(),
+        modifiedFiles: z.array(z.string()),
+        tests: z.array(z.object({
+          name: z.string(), status: z.enum(['passed', 'failed', 'skipped']), detail: z.string()
+        }).strict())
+      }).strict()
+    }).strict().nullable()
   }).strict())
 }).strict());
 

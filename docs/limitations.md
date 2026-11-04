@@ -65,7 +65,9 @@ Campaign contracts (`TaskSpec`, `WorkerResult`, `ExecutionEvidence`), the comple
 
 Campaigns are now wired into the daemon (3.1b): the coordinator runs as an ordinary run forced into `plan` mode, its persisted plan becomes child runs and tasks in the existing scheduler, pause/cancel/resume propagate, and the aggregated campaign budget pauses on exhaustion. The CLI exposes `carls campaign start|status|tasks|pause|resume|cancel` with versioned JSON.
 
-**Not yet done:** `WorkerResult` validation is not connected to child settlement (a child still completes on run state alone); no automated reviewer/integrator hand-off; no per-child budget (aggregate only); no `campaignId` on events and no aggregated campaign stream; a real model that does not return valid JSON fails the campaign instead of retrying; no live-model team. A deterministic test proves the coordination system, **not** the quality of a real model team. 3.2-3.6 are not started.
+The evidence gate is now connected (3.1c): a child task is completed only when its `WorkerResult` is structurally valid and its claims are corroborated by the invocation journal; rejected results are persisted, never integrated, and pause the campaign for review.
+
+**Not yet done:** no automated reviewer/integrator hand-off; `commandsRun` still requires an internal `invocationId` a real model cannot know (should become `callId` before a live run); no per-child budget (aggregate only); no `campaignId` on events and no aggregated campaign stream; a real model that does not return valid JSON fails the campaign instead of retrying; no live-model team. A deterministic test proves the coordination system, **not** the quality of a real model team. 3.2-3.6 are not started.
 
 ## Credential handling (recorded exception)
 

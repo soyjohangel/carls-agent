@@ -55,17 +55,19 @@ Una UI puede construirse **solo como cliente** de esa API. No debe abrir SQLite.
 ## Brechas de orquestación que una UI haría visibles
 
 - No hay traspaso automatizado revisor → integrador.
-- La validación de `WorkerResult` existe pero **no está conectada al asentamiento**
-  de las tareas hijas: hoy una hija se completa por el estado del run, no por
-  corroboración de evidencia. Conectarla es trabajo de 3.1c, no de UI.
+- ~~La validación de `WorkerResult` no está conectada al asentamiento~~: **hecho en
+  3.1c**. Una hija solo se completa si su resultado pasa la puerta de evidencia; el
+  veredicto y su recuento de pruebas quedan persistidos y visibles por API/CLI.
+- `commandsRun` exige un `invocationId` interno que un modelo real no conoce; debe
+  pasar a `callId` antes de una prueba viva.
 - No hay presupuesto por hija, solo agregado.
 - El coordinador depende de que el modelo devuelva JSON válido; un modelo real
   que no lo haga **falla la campaña** en lugar de reintentar. Sin prueba viva.
 
 ## Recomendación de orden
 
-1. Cerrar 3.1c: validación de resultados en el asentamiento y traspaso
-   revisor/integrador.
+1. Cerrar el resto de 3.1: traspaso revisor/integrador, `callId` en `commandsRun`
+   y presupuesto por hija. (La puerta de evidencia ya está hecha en 3.1c.)
 2. Eventos y proyección con `campaignId` (contrato aditivo, `API_VERSION` sigue en 1
    mientras sea compatible).
 3. Retención de estado y medición de reconexión SSE.

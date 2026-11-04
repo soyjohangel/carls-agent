@@ -4,7 +4,9 @@ import type { CarlsClient } from '@carls/sdk';
 import type { Scheduler } from '@carls/scheduler';
 import {
   CampaignRegistry, CampaignLifecycle, compilePlan, extractPlanJson, intersectPermissions,
-  PlanError, campaignBudgetSchema, type CampaignBudget, type CampaignState, type RunPermissions
+  collectEvidence, validateWorkerResult, CANONICAL_VALIDATION_TEST,
+  PlanError, campaignBudgetSchema, type CampaignBudget, type CampaignState, type RunPermissions,
+  type ValidationOutcome
 } from '@carls/orchestration';
 import type { Mode } from '@carls/contracts';
 
@@ -32,6 +34,13 @@ export interface StartCampaignRequest {
   mode: Mode;
   budget?: CampaignBudgetChanges;
   workerLimit?: number;
+}
+
+export interface ChildValidation {
+  accepted: boolean;
+  state: string;
+  reasons: { code: string; detail: string }[];
+  evidence: { invocations: number; modifiedFiles: string[]; tests: { name: string; status: 'passed' | 'failed' | 'skipped'; detail: string }[] };
 }
 
 export interface CampaignView {
@@ -175,6 +184,12 @@ export class CampaignService {
           mode: row.mode as Mode,
           budget: {}
         });
+        // The task id only exists now. Rewrite the pending run's first message so
+        // the reporting instructions quote the REAL id; the run has not been
+        // claimed yet, and the daemon is the only writer.
+        this.options.client.repository.messagesReplace(childRun.id, [
+          { role: 'user', content: this.childObjective(task.spec.objective, childRun.taskId, task.spec.role) }
+        ]);
         // Persist the real child task id on the spec so claims resolve the spec.
         const spec: TaskSpec = { ...task.spec, id: childRun.taskId, runId: childRun.id };
         this.registry.addTask(campaignId, spec);
@@ -272,6 +287,76 @@ export class CampaignService {
     return this.status(campaignId);
   }
 
+
+  /**
+   * The integration gate. A child run reaching `completed` is NOT enough: its
+   * WorkerResult must be structurally valid and its factual claims must be
+   * corroborated by the journal. A rejected result is persisted, the task is left
+   * for review, and the campaign is paused instead of quietly counting it as done.
+   */
+  gateChildCompletion(run: Run): ValidationOutcome | null {
+    const campaignId = this.campaignForTask(run.taskId);
+    if (campaignId === null) return null;
+    const row = this.row(campaignId);
+    if (row.coordinator_task_id === run.taskId) return null; // the plan is gated at compile time
+
+    const spec = this.registry.spec(run.taskId);
+    const effective = this.childPermissions(campaignId, run.taskId);
+    const evidence = collectEvidence(this.options.client.repository.invocations(run.id));
+
+    let raw: unknown = null;
+    let extractionError: string | null = null;
+    try {
+      const messages = this.options.client.repository.messages(run.id);
+      const last = [...messages].reverse().find(message => message.role === 'assistant');
+      if (!last) extractionError = 'child produced no assistant message';
+      else raw = extractPlanJson(last.content);
+    } catch (error) {
+      extractionError = error instanceof Error ? error.message : String(error);
+    }
+
+    const outcome = extractionError !== null
+      ? { accepted: false, state: 'partial' as const, result: null,
+          reasons: [{ code: 'malformed' as const, detail: `no WorkerResult produced: ${extractionError}` }] }
+      : validateWorkerResult(raw, spec, evidence, effective);
+
+    this.database.db.prepare('UPDATE campaign_tasks SET result=?, validation=? WHERE task_id=?')
+      .run(outcome.result === null ? null : JSON.stringify(outcome.result), JSON.stringify({
+        accepted: outcome.accepted, state: outcome.state, reasons: outcome.reasons,
+        evidence: { invocations: evidence.invocationIds.length, modifiedFiles: evidence.modifiedFiles, tests: evidence.tests }
+      }), run.taskId);
+
+    if (!outcome.accepted) {
+      const detail = outcome.reasons.map(reason => `${reason.code}: ${reason.detail}`).join('; ').slice(0, 800);
+      // Pause rather than fail: a rejected claim needs a human, not an automatic retry.
+      if (this.lifecycle.state(campaignId) === 'active' || this.lifecycle.state(campaignId) === 'planning') {
+        this.pause(campaignId, `child result rejected for task ${run.taskId}; not integrated. ${detail}`);
+      }
+    }
+    return outcome;
+  }
+
+  /** Persisted verdict for a child task, for the CLI and for post-restart inspection. */
+  childValidation(taskId: string): ChildValidation | null {
+    const row = this.database.db.prepare('SELECT validation FROM campaign_tasks WHERE task_id=?').get(taskId) as { validation: string | null } | undefined;
+    if (!row?.validation) return null;
+    return JSON.parse(row.validation) as ChildValidation;
+  }
+
+  private childObjective(objective: string, taskId: string, role: string): string {
+    return [
+      objective,
+      '',
+      'When finished, reply with ONLY a JSON WorkerResult object. Prose is not proof of execution:',
+      'every invocation, modified file and test you claim is cross-checked against the engine journal.',
+      `Use exactly "taskId":"${taskId}" and "role":"${role}".`,
+      `The only test name the journal can corroborate is "${CANONICAL_VALIDATION_TEST}"; do not invent per-test names.`,
+      'Template: {"taskId":"...","role":"...","state":"completed|partial|blocked|failed","summary":"...","artifacts":[],',
+      '"modifiedFiles":[],"commandsRun":[],"tests":[],"output":null,"sources":[],"risks":[],"unverified":[],"nextAction":"..."}',
+      'Claim only files you actually modified through fs.patch. If you could not finish, say so with state "partial" or "blocked".'
+    ].join('\n');
+  }
+
   /** Effective permissions a child would get, for honest reporting. */
   childPermissions(campaignId: string, taskId: string): ReturnType<typeof intersectPermissions> {
     const row = this.row(campaignId);
@@ -310,7 +395,7 @@ export class CampaignService {
     return rows.map(row => this.status(row.id));
   }
 
-  tasks(campaignId: string): { taskId: string; runId: string; role: string; state: string; wave: number; dependencies: string[]; objective: string }[] {
+  tasks(campaignId: string): { taskId: string; runId: string; role: string; state: string; wave: number; dependencies: string[]; objective: string; validation: ChildValidation | null }[] {
     this.row(campaignId);
     const rows = this.database.db.prepare(`
       SELECT ct.task_id, ct.role, ct.wave, t.run_id, t.state
@@ -320,7 +405,8 @@ export class CampaignService {
     return rows.map(row => ({
       taskId: row.task_id, runId: row.run_id, role: row.role, state: row.state, wave: row.wave,
       dependencies: this.options.scheduler.dependencies(row.task_id),
-      objective: this.registry.spec(row.task_id).objective
+      objective: this.registry.spec(row.task_id).objective,
+      validation: this.childValidation(row.task_id)
     }));
   }
 }
