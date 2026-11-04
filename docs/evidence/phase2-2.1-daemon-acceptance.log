@@ -1,0 +1,27 @@
+PASS  daemon writes a discovery endpoint
+PASS  endpoint is loopback only — http://127.0.0.1:45595
+PASS  endpoint file is mode 0600
+PASS  second daemon exits non-zero — exit=3
+PASS  second daemon reports a lock conflict — lock conflict: Another CARLS daemon holds this state directory (pid 12839, started 2026-11-04T14:48:08.122Z, workspace /tmp/carls-daemon-accept-fqZru6/project). Use that daemon or choose a different --state-dir.
+Run 6878dd8a-409f-4511-b7e4-c76ec3d9fe23 started in the daemon. Attach with: carls attach 6878dd8a-409f-4511-b7e4-c76ec3d9fe23
+PASS  CLI returns a run id and detaches — 6878dd8a-409f-4511-b7e4-c76ec3d9fe23
+PASS  run still exists after the creating CLI exited
+PASS  daemon reached a durable state without a live model — blocked
+PASS  no live provider verification is claimed
+PASS  attach replays durable history — 16 events
+PASS  history has no duplicates
+PASS  history is ordered
+PASS  cursor resume delivers no old events
+PASS  request without token is rejected
+[daemon log]
+[carls] daemon ready pid=12839 url=http://127.0.0.1:45595 workspace=/tmp/carls-daemon-accept-fqZru6/project
+PASS  stale lock file remains after SIGKILL
+PASS  daemon recovers a stale lock after SIGKILL — pid=12880
+PASS  restarted daemon reports no error — [carls] daemon ready pid=12880 url=http://127.0.0.1:36211 workspace=/tmp/carls-daemon-accept-fqZru6/project
+PASS  run history survives daemon restart
+PASS  SIGTERM shuts down cleanly — exit=0
+PASS  lock released on shutdown
+PASS  endpoint removed on shutdown
+
+RESULT: PASS (21 checks)
+NOTE: no live model was contacted; the provider had no credentials by design.
