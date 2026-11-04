@@ -42,6 +42,14 @@ Command: `pnpm verify` (lint, typecheck, unit/integration/security/recovery/stre
 ## Checkpoint / resume evidence
 Integration tests verify same-run resume, one patch start, matching tool messages, checkpoint `done`, external concurrent-edit block, started-patch hash reconciliation without replay, ambiguous validation block, expired approval persistence, active-lease exclusion, and durable cancellation. Demo checkpoint sequence 16, nextAction `done`.
 
+## Clean-checkout verification
+Verified from a fresh `git clone` of the pushed `main` (commit `a51f46e`), with `pnpm install --frozen-lockfile` and no pre-existing `dist/`:
+- `pnpm verify`: passed (lint, typecheck, 38 tests, build, smoke/demo); log `docs/evidence/phase1-clean-clone-verify.log`.
+- Worktree after verify: clean (no files created or modified).
+- Standalone `pnpm lint` and standalone `pnpm test`, each after deleting all `dist/` and `*.tsbuildinfo`: both passed.
+
+This reproduced and then closed a real defect: the original gate order ran type-aware lint/tests before the TypeScript project references were emitted, which failed on a fresh checkout. Fixed in `a51f46e`.
+
 ## Reproducibility
 `pnpm verify` and `pnpm demo` assert the demo invariants (single patch start, real validation exit 0, both effects approved, final checkpoint `done`, no secret in the event log) without rewriting committed evidence. A smoke guard hashes `docs/evidence/phase1-demo.*` and `phase1-validation.json` before/after the demo and fails if they change, so the verification gate leaves the worktree clean. Refresh artifacts explicitly with `pnpm demo:evidence`.
 
