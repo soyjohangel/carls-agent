@@ -96,21 +96,50 @@ aislamiento están verificadas **solo en el host de coordinación**.
 
 ---
 
-## 4. Excepción abierta: soak de ≥2 horas
+## 4. Soak de ≥2 horas — completado, con una salvedad
 
-Requisito de Fase 3: soak **≥7200 s**. Los dos soaks registrados (**600 s** y **900 s**)
-**no lo cumplen** y no se declaran equivalentes.
+Requisito de Fase 3: soak **≥7200 s**. Los dos soaks registrados en Fase 2
+(**600 s** y **900 s**) **no lo cumplen** y no se declaran equivalentes.
 
-Estado en el momento de redactar: soak de **120 minutos en curso** en el host de
-coordinación, lanzado en paralelo al trabajo de implementación.
+**Resultado final del soak de 120 minutos** (`docs/evidence/phase3-soak-2h.log`):
 
-- Progreso observado a los ~1168 s: **1220 iteraciones, 0 fallos**, RSS ~145 MB,
-  descriptores estables en 28, estado ~31 MB.
-- **No se declara cumplido** hasta que termine y se registre el log completo.
-- Si el entorno se reinicia antes de completar, la excepción **permanece abierta**.
+| Métrica | Valor |
+| --- | --- |
+| Duración | **7200 s** — requisito de duración **cumplido** |
+| Iteraciones / runs creados | 13 675 |
+| **Fallos** | **1** (`iteration 4104 FAILED: health failed`) |
+| Muestras | 1367 |
+| RSS (KB) | p50 **146 140**, p95 **148 808**, p99 **149 076**, máx **149 088** |
+| Descriptores | `{27: 62, 28: 1305}` → `fd_growth: 1` es artefacto de línea base, no fuga |
+| Estado final | **322,3 MB** |
+| Demonio vivo al terminar | **sí** |
+| Código de salida | **1** (por el fallo registrado) |
 
-El estado crece linealmente (31 MB en ~20 min): **no hay política de retención**.
-Es una limitación conocida, no un fallo del soak.
+**No es un soak limpio y no se presenta como tal.** El único fallo ocurrió en la
+ventana en que yo ejecuté la suite completa en paralelo (véase
+`docs/evidence/phase3-3.1-slice.md`). Evidencia de la causa:
+
+- La mediana de intervalo entre muestras es **4 s**.
+- Hubo **6 intervalos >60 s**, con un máximo de **851 s** (2389 → 3240 s), que
+  es exactamente la ventana que contiene el fallo.
+- Esos intervalos suman **2357 s**, un **33 %** del soak detenido por carga
+  concurrente del propio host.
+
+Consecuencias que se asumen explícitamente:
+
+1. **El requisito de duración (≥2 h) se cumple.** El requisito de *estabilidad sin
+   fallos* **no**: hubo 1 fallo.
+2. **Las cifras de throughput de esta corrida no son una medición de rendimiento
+   válida** (p50 2,50 iter/s con un tercio del tiempo en stalls). No se usan para
+   comparar hosts ni para afirmar calidad de producto.
+3. RSS y descriptores sí son informativos: la memoria se estabiliza en ~146 MB y
+   los descriptores no crecen.
+4. El estado crece linealmente hasta **322 MB en 2 h**: **no hay política de
+   retención**. Limitación conocida, no fallo del soak.
+
+Para afirmar un soak limpio de ≥2 h haría falta repetir la corrida **sin carga
+concurrente** en este host.
+
 
 ---
 
@@ -152,7 +181,7 @@ respetadas: **Node 24.22.2**, **pnpm 12.16.1**.
 | --- | --- |
 | CI remoto (GitHub Actions) | **Bloqueado** a nivel de cuenta (HTTP 422). No se evade. |
 | Proveedor real en el motor | **No verificado** |
-| Soak ≥2 h | **En curso**, excepción abierta hasta completar |
+| Soak ≥2 h | **Duración cumplida (7200 s) con 1 fallo**; no es un soak limpio (§4) |
 | Credencial gh en dos hosts | **Excepción aceptada** por el operador |
 | ShareLLM | **No integrado**; coste no nulo demostrado; clave expuesta en chat → rotar |
 | Sin adaptador de efectos externos, sin fuente de política gestionada, sin delegación de aprobaciones | Sin cambios |
@@ -172,5 +201,5 @@ respetadas: **Node 24.22.2**, **pnpm 12.16.1**.
 - Regresiones ocultas tras skips nuevos: **no**; los guards son los mismos de Fase 2 y
   en este host no se activa ninguno por aislamiento.
 - Plan de hosts distinguishing coordinación / ejecución: sí, §6.
-- Soak ≥2 h: **pendiente**, no declarado cumplido.
+- Soak ≥2 h: **duración cumplida (7200 s)**, con **1 fallo** declarado y throughput no válido como benchmark (§4).
 - Corrección del registro de credenciales: **hecha**, con decisión del operador.

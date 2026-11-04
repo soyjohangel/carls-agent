@@ -62,8 +62,9 @@ enunciado. En este host (**2 CPU, 1982 MiB**) eso fue un error de planificación
   subió a **4,45** sobre 2 CPU.
 - La suite completa superó los **1200 s** (frente a 202 s antes) y tuve que
   terminarla.
-- **El soak registró 1 fallo**: `iteration 4104 FAILED: health failed`, en
-  `elapsedS ≈ 3200`, exactamente durante la ventana de presión de memoria.
+- **El soak registró 1 fallo**: `iteration 4104 FAILED: health failed`, en la
+  ventana **2389 → 3240 s**, un intervalo de **851 s** entre muestras cuando la
+  mediana es **4 s**. Es exactamente la ventana de presión de memoria.
 
 No se oculta ni se atribuye al producto sin más: la causa inmediata fue la
 sobresuscripción del host por mi propia concurrencia. Tras terminar el árbol de
@@ -74,14 +75,22 @@ fallos. La suite se reejecutó después en **17,3 s**.
 **no deben correr a la vez**. Un host con más RAM no es automáticamente un host
 apto: el host remoto tiene 8 GiB y ni siquiera puede aislar.
 
-## Soak de ≥2 horas
+## Soak de ≥2 horas — resultado final
 
-Requisito: **≥7200 s**. Los soaks previos (600 s y 900 s) no lo cumplen.
+`docs/evidence/phase3-soak-2h.log`: **7200 s**, **13 675 iteraciones**,
+**1367 muestras**, **1 fallo**, demonio vivo al terminar, salida 1.
 
-Estado: soak de 120 min **en curso** al redactar este documento; **1 fallo**
-registrado, atribuible a la contención anterior. **No se declara cumplido** hasta
-que termine, y cuando termine se reportará con su recuento de fallos real, no como
-un soak limpio.
+| Métrica | Valor |
+| --- | --- |
+| RSS (KB, n=1367) | p50 146 140 · p95 148 808 · p99 149 076 · máx 149 088 |
+| Descriptores | `{27: 62, 28: 1305}` — sin fuga |
+| Estado final | 322,3 MB (crecimiento lineal, sin retención) |
+
+**Duración cumplida; estabilidad no.** El único fallo es atribuible a la
+contención descrita arriba. Hubo **6 intervalos >60 s** que suman **2357 s**
+(**33 %** del soak) frente a una mediana de **4 s**, por lo que **el throughput de
+esta corrida no es una medición de rendimiento válida** y no se usa para comparar
+hosts. Un soak limpio de ≥2 h requiere repetir la corrida sin carga concurrente.
 
 ## Lo que esta rebanada NO incluye
 
