@@ -2,7 +2,7 @@
 
 This file is the authoritative list of what CARLS does **not** demonstrate. It is updated at every subphase boundary. Anything absent from the evidence in `docs/evidence/` must be treated as unverified.
 
-Last updated: 2026-11-04, subphase 2.2 (scheduler, leases and retries).
+Last updated: 2026-11-04, subphase 2.3 (process supervision).
 
 ## Not verified
 
@@ -48,4 +48,4 @@ This is not a security audit and not a production guarantee. Out of scope: kerne
 - **Storage.** Migrations now record checksums and the WAL checkpoint policy is explicit and tested. There are still no audit triggers, and the database must live on a local filesystem (a non-WAL journal mode is refused).
 
 ## Not implemented (and therefore not claimed)
-Process supervision and orphan reconciliation, PLAN/AUTO/YOLO presets, budget ledger, HTTP/SSE API, attach/detach, triads, skills, memory, MCP, browser automation, computer use, web panel, TUI, multi-user authentication, release workflows.
+ PLAN/AUTO/YOLO presets, budget ledger, HTTP/SSE API, attach/detach, triads, skills, memory, MCP, browser automation, computer use, web panel, TUI, multi-user authentication, release workflows.

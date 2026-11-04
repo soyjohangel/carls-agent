@@ -11,7 +11,7 @@ import { parsePalette, terminalTokens } from '@carls/design';
 import { jsonSchemaForConfig, jsonSchemaForTools, type CarlsEvent, type Mode, type ProfileName, type Run } from '@carls/contracts';
 import { jsonSchemaForApi } from '@carls/contracts/api';
 import type { ModelProvider } from '@carls/providers';
-import { bootId, sanitizeTerminal, TerminalDisplay } from '@carls/tools';
+import { bootId, sanitizeTerminal, supervisionSupport, TerminalDisplay } from '@carls/tools';
 import { DaemonClient } from '@carls/daemon/client';
 import { readEndpoint } from '@carls/daemon/endpoint';
 import { startDaemon } from '@carls/daemon';
@@ -170,12 +170,14 @@ export async function main(argv = process.argv.slice(2), io: CliIo = { stdout: s
     const daemon = DaemonClient.discover(stateDir);
     let daemonHealth: unknown = null;
     if (daemon) { try { daemonHealth = await daemon.health(); } catch (error) { daemonHealth = { unreachable: safeError(error) }; } }
-    const supportedPlatform = process.platform === 'linux';
+    const supportedPlatform = process.platform === 'linux' || process.platform === 'darwin';
+    const supervision = supervisionSupport();
     output({
       phase: 2, platform: process.platform, arch: process.arch, node: process.version, bootId: bootId(),
       supportedNode: /^v24\./.test(process.version), supportedPlatform,
-      platformNote: supportedPlatform ? 'Linux process supervision and bubblewrap isolation available.' : 'Only Linux is supported in Phase 2. Windows and macOS process supervision are NOT implemented.',
-      sandbox: probe, sandboxError, configured, configError, daemon: daemonHealth, liveProviderVerified: false
+      platformNote: supervision.note,
+      sandbox: probe, sandboxError, configured, configError, daemon: daemonHealth, liveProviderVerified: false,
+      supervision, isolationClaim: sandboxError !== null ? 'none: sandbox unavailable, validation is refused' : 'linux-bubblewrap: namespaces, no network, masked credentials, resource limits'
     });
     return sandboxError !== null || !supportedPlatform ? 1 : 0;
   }

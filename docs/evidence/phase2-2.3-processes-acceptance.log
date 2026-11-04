@@ -1,0 +1,30 @@
+PASS  process identity is provable on this host — bootId present
+PASS  supervised command is alive — pid=23119
+PASS  process start ticks recorded
+PASS  process registered as running with pgid and boot id
+PASS  grandchild pid was written
+PASS  grandchild is alive before reconciliation — pid=23120
+PASS  crash left the process record active (no false completion)
+PASS  orphan survived the supervising process going away
+PASS  reconciliation processed the orphan — Exited after SIGTERM
+PASS  orphan process exited
+PASS  orphan GRANDCHILD exited (group kill, not single pid) — pid=23120
+PASS  process record marked reaped
+PASS  process.reaped event persisted
+PASS  simulated PID reuse classified as lost — Identity not provable; recorded as lost, no signal sent
+PASS  foreign process was NOT signalled — pid=23121
+PASS  process.lost event persisted
+PASS  cancellation verified the exit rather than assuming it — Exited after SIGTERM
+PASS  cancellation killed the grandchild too — pid=23124
+PASS  cancelled record is killed, not completed
+PASS  refuses to finish while streams are open
+PASS  sandbox availability is reported honestly — bubblewrap available
+PASS  context output bounded by maxOutputBytes — 8192 bytes
+PASS  context flagged as truncated
+PASS  full output spooled to disk — 400000 bytes
+PASS  total volume reported separately from the context slice — 400000 bytes
+PASS  doctor reports supervision support explicitly — linux/verified
+PASS  doctor reports the actual isolation backend — linux-bubblewrap: namespaces, no network, masked credentials, resource limits
+PASS  doctor does not claim a live provider was verified
+
+28/28 checks passed

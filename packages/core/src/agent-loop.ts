@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { realpathSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
 import { toolArgumentsSchema, terminalState, type EventType, type CarlsEvent, type CheckpointManifest, type EventInput, type Message, type Run, type RunState, type ToolArguments, type ToolInvocation, type ToolResult, type Approval, type Usage, type PolicyRevision, type Mode, type ValidationConfig } from '@carls/contracts';
 import { digest, type Repository, type RunClaim } from '@carls/storage';
 import { approvalMatches, denialMatches, canonicalArguments, evaluate, sha256 } from '@carls/policy';
-import { applyPatch, fingerprintPaths, listScoped, preparePatch, readScoped, sanitizeTerminal, searchScoped, TerminalDisplay } from '@carls/tools';
+import { applyPatch, fingerprintPaths, listScoped, preparePatch, ProcessSupervisor, readScoped, sanitizeTerminal, searchScoped, TerminalDisplay } from '@carls/tools';
 import { BubblewrapBackend, validationDigest } from '@carls/sandbox';
 import { ProviderHttpError, type ModelProvider, type ProviderTurn } from '@carls/providers';
 import { LoopDetector, backoffDelay, classifyFailure, describeVerdict } from '@carls/scheduler';
@@ -17,8 +18,10 @@ export class AgentEngine {
   private readonly leaseMs: number;
   private active = new Map<string, AbortController>();
   private loopDetectors = new Map<string, LoopDetector>();
+  private readonly processes: ProcessSupervisor;
   constructor(readonly repository: Repository, readonly options: EngineOptions) {
     this.sandbox = options.sandbox ?? new BubblewrapBackend();
+    this.processes = new ProcessSupervisor(repository);
     this.leaseMs = options.leaseMs ?? 30_000;
     if (this.leaseMs < 1000 || this.leaseMs > 60_000) throw new Error('Invalid engine lease');
   }
@@ -362,6 +365,9 @@ export class AgentEngine {
         const config = runValidationConfig(this.repository, run)!;
         if (`validation:${this.validationFingerprint(invocation.runId)}` !== invocation.resources[0]) throw new Error('Validation runtime or configuration changed after proposal; review required');
         const displays = { stdout: new TerminalDisplay(), stderr: new TerminalDisplay() };
+        // A holder object: a plain `let` is narrowed to null by control-flow
+        // analysis because the assignment happens inside the spawn callback.
+        const supervised: { id: string | null } = { id: null };
         const outputBuffers = { stdout: '', stderr: '' };
         const result = await this.sandbox.run(root, config, signal, chunk => {
           outputBuffers[chunk.stream] += chunk.text;
@@ -369,12 +375,22 @@ export class AgentEngine {
           if (text) this.emit(invocation.runId, { type: 'tool.output', payload: { invocationId: invocation.id, stream: chunk.stream, text: text.slice(0, 8000), truncated: chunk.truncated } }, claim);
         }, pid => {
           this.repository.saveInvocation({ ...this.repository.invocation(invocation.id), pid });
+          // Register the supervised process BEFORE it can produce further effects,
+          // so a crash leaves a record that reconciliation can act on.
+          const record = this.processes.register({ invocationId: invocation.id, runId: invocation.runId, pid, command: `${config.executable} ${config.argv.join(' ')}` });
+          supervised.id = record.id;
           this.emit(invocation.runId, { type: 'tool.started', payload: { invocationId: invocation.id, name: invocation.name, pid } }, claim);
-        });
+          this.emit(invocation.runId, { type: 'process.started', payload: { processId: record.id, invocationId: invocation.id, pid, pgid: record.pgid, command: record.command } }, claim);
+        }, { path: join(this.repository.database.directory, 'spool', `${invocation.id}.log`), maxBytes: 16 * 1024 * 1024 });
+        // sandbox.run resolves on 'close', i.e. exit AND stream closure.
+        if (supervised.id !== null) {
+          const record = this.processes.finish(supervised.id, { exitCode: result.exitCode, signal: result.signal, streamsClosed: true, killed: result.timedOut || result.cancelled });
+          this.emit(invocation.runId, { type: 'process.exited', payload: { processId: record.id, pid: record.pid, exitCode: record.exitCode, signal: record.signal, streamsClosed: true } }, claim);
+        }
         const stdout = sanitizeTerminal(outputBuffers.stdout), stderr = sanitizeTerminal(outputBuffers.stderr);
-        const artifact = this.artifact(invocation.runId, 'tool-output', JSON.stringify({ ...result, stdout, stderr }, null, 2), claim);
+        const artifact = this.artifact(invocation.runId, 'tool-output', JSON.stringify({ ...result, stdout, stderr, spool: result.spool, totalOutputBytes: result.totalOutputBytes }, null, 2), claim);
         const ok = result.exitCode === 0 && !result.timedOut && !result.cancelled && !result.outputTruncated;
-        return { ok, summary: ok ? 'Validation passed in network-disabled Bubblewrap sandbox' : `Validation failed: exit=${result.exitCode}, signal=${result.signal}, timeout=${result.timedOut}`, data: { exitCode: result.exitCode, signal: result.signal, timedOut: result.timedOut, outputTruncated: result.outputTruncated, isolation: result.isolation, stdout: stdout.slice(0, 12_000), stderr: stderr.slice(0, 4000), command: result.command }, artifactIds: [artifact.id], truncated: result.outputTruncated || stdout.length > 12_000 || stderr.length > 4000, durationMs: result.durationMs };
+        return { ok, summary: ok ? 'Validation passed in network-disabled Bubblewrap sandbox' : `Validation failed: exit=${result.exitCode}, signal=${result.signal}, timeout=${result.timedOut}`, data: { exitCode: result.exitCode, signal: result.signal, timedOut: result.timedOut, outputTruncated: result.outputTruncated, totalOutputBytes: result.totalOutputBytes, spoolPath: result.spool?.path ?? null, spoolBytes: result.spool?.bytes ?? 0, isolation: result.isolation, stdout: stdout.slice(0, 12_000), stderr: stderr.slice(0, 4000), command: result.command }, artifactIds: [artifact.id], truncated: result.outputTruncated || stdout.length > 12_000 || stderr.length > 4000, durationMs: result.durationMs };
       }
       let data: Record<string, unknown>; let truncated = false;
       if (args.tool === 'fs.read') { const file = readScoped(root, args.path); const lines = file.content.split('\n'); const selected = lines.slice(args.offset - 1, args.offset - 1 + args.lines); data = { path: args.path, sha256: file.hash, offset: args.offset, content: selected.join('\n').slice(0, 20_000), totalLines: lines.length }; truncated = args.offset - 1 + args.lines < lines.length || selected.join('\n').length > 20_000; }

@@ -100,6 +100,11 @@ export const eventSchema = z.discriminatedUnion('type', [
   z.object({ ...envelope, type: z.literal('provider.failed'), payload: reason }).strict(),
   z.object({ ...envelope, type: z.literal('provider.completed'), payload: z.object({ model: z.string().min(1).max(200), finishReason: z.string().min(1).max(100), usage: usageSchema }).strict() }).strict(),
   z.object({ ...envelope, type: z.literal('provider.retrying'), payload: z.object({ attempt: z.number().int().positive(), delayMs: z.number().nonnegative(), reason: z.string().max(2000) }).strict() }).strict(),
+  z.object({ ...envelope, type: z.literal('process.started'), payload: z.object({ processId: idSchema, invocationId: idSchema, pid: z.number().int().positive(), pgid: z.number().int().nullable(), command: z.string().max(4000) }).strict() }).strict(),
+  z.object({ ...envelope, type: z.literal('process.exited'), payload: z.object({ processId: idSchema, pid: z.number().int().positive(), exitCode: z.number().int().nullable(), signal: z.string().nullable(), streamsClosed: z.boolean() }).strict() }).strict(),
+  z.object({ ...envelope, type: z.literal('process.lost'), payload: z.object({ processId: idSchema, pid: z.number().int().positive(), reason: z.string().max(2000) }).strict() }).strict(),
+  z.object({ ...envelope, type: z.literal('process.reaped'), payload: z.object({ processId: idSchema, pid: z.number().int().positive(), reason: z.string().max(2000) }).strict() }).strict(),
+  z.object({ ...envelope, type: z.literal('process.orphaned'), payload: z.object({ processId: idSchema, pid: z.number().int().positive(), reason: z.string().max(2000) }).strict() }).strict(),
   z.object({ ...envelope, type: z.literal('recovery.reconciled'), payload: z.object({ invocationId: idSchema, outcome: invocationStateSchema, reason: z.string() }).strict() }).strict(),
   z.object({ ...envelope, type: z.literal('run.resumed'), payload: empty }).strict()
 ]);

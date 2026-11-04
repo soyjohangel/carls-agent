@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util';
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { CarlsClient, defaultStateDir } from '@carls/sdk';
-import { bootId } from '@carls/tools';
+import { bootId, reconcileProcesses } from '@carls/tools';
 import { acquireLock, LockError } from './lock.js';
 import { buildServer } from './server.js';
 import { DaemonRuntime } from './runtime.js';
@@ -49,6 +49,9 @@ export async function startDaemon(options: StartOptions): Promise<DaemonHandle> 
       ...(options.env === undefined ? {} : { env: options.env }),
       allowUnconfiguredProvider: true
     });
+    // Reconcile processes left active by a previous daemon before accepting work.
+    const reconciliation = await reconcileProcesses(client.repository, { policy: 'kill' });
+    if (reconciliation.length > 0) log(`[carls] reconciled ${reconciliation.length} process record(s): ${reconciliation.map(item => `${item.action}`).join(', ')}`);
     const startedAt = new Date().toISOString();
     const runtime = new DaemonRuntime({ client, stateDir, startedAt });
     const token = newToken();

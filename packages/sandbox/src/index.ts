@@ -7,8 +7,10 @@ import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import type { ValidationConfig } from '@carls/contracts';
 import { isHardDenied, isSensitiveConfig, sha256 } from '@carls/policy';
 export interface SandboxOutput { stream: 'stdout' | 'stderr'; text: string; truncated: boolean }
-export interface SandboxResult { exitCode: number | null; signal: string | null; timedOut: boolean; cancelled: boolean; outputTruncated: boolean; stdout: string; stderr: string; durationMs: number; pid: number | null; isolation: 'linux-bubblewrap'; command: { executable: string; argv: string[] }; limits: ValidationConfig }
-export interface SandboxBackend { readonly kind: 'linux-bubblewrap'; probe(): { available: boolean; version: string; network: 'disabled'; uid: number }; run(workspace: string, config: ValidationConfig, signal: AbortSignal, output: (chunk: SandboxOutput) => void, started: (pid: number) => void): Promise<SandboxResult> }
+export interface SandboxResult { exitCode: number | null; signal: string | null; timedOut: boolean; cancelled: boolean; outputTruncated: boolean; stdout: string; stderr: string; durationMs: number; pid: number | null; isolation: 'linux-bubblewrap'; command: { executable: string; argv: string[] }; limits: ValidationConfig; totalOutputBytes: number; spool: { path: string; bytes: number; truncated: boolean } | null }
+/** Full output is spooled to disk with a hard cap; the context buffer stays bounded. */
+export interface SpoolOptions { path: string; maxBytes: number }
+export interface SandboxBackend { readonly kind: 'linux-bubblewrap'; probe(): { available: boolean; version: string; network: 'disabled'; uid: number }; run(workspace: string, config: ValidationConfig, signal: AbortSignal, output: (chunk: SandboxOutput) => void, started: (pid: number) => void, spool?: SpoolOptions): Promise<SandboxResult> }
 const within = (root: string, child: string): boolean => { const rel = relative(root, child); return rel === '' || !rel.startsWith('..') && !isAbsolute(rel); };
 export class BubblewrapBackend implements SandboxBackend {
   readonly kind = 'linux-bubblewrap' as const;
@@ -52,7 +54,7 @@ export class BubblewrapBackend implements SandboxBackend {
     args.push('--', this.prlimit, `--cpu=${config.cpuSeconds}`, `--as=${config.addressSpaceMb * 1024 * 1024}`, '--fsize=8388608', '--nofile=256', `--nproc=${config.maxProcesses}`, executable, ...config.argv);
     return args;
   }
-  async run(workspace: string, config: ValidationConfig, signal: AbortSignal, output: (chunk: SandboxOutput) => void, started: (pid: number) => void): Promise<SandboxResult> {
+  async run(workspace: string, config: ValidationConfig, signal: AbortSignal, output: (chunk: SandboxOutput) => void, started: (pid: number) => void, spool?: SpoolOptions): Promise<SandboxResult> {
     this.probe();
     const args = this.args(workspace, config);
     const start = performance.now();
@@ -60,6 +62,8 @@ export class BubblewrapBackend implements SandboxBackend {
       const child = spawn(this.bwrap, args, { detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: `${dirname(config.executable)}:/usr/bin:/bin`, HOME: '/tmp', LANG: 'C.UTF-8', NO_COLOR: '1', CI: '1' } });
       let timedOut = false, cancelled = false, outputTruncated = false, settled = false, killTimer: NodeJS.Timeout | undefined;
       let stdout = '', stderr = ''; let bytes = 0; let executionError: Error | undefined;
+      let spooledBytes = 0; let spoolTruncated = false; let spoolFd: number | null = null;
+      if (spool) { const { openSync, mkdirSync } = fsModule; mkdirSync(dirname(spool.path), { recursive: true }); spoolFd = openSync(spool.path, 'w', 0o600); }
       const decoders = { stdout: new StringDecoder('utf8'), stderr: new StringDecoder('utf8') };
       const kill = (): void => { if (killTimer) return; if (child.pid) { try { process.kill(-child.pid, 'SIGTERM'); } catch { /* already exited */ } } killTimer = setTimeout(() => { try { if (child.pid) process.kill(-child.pid, 'SIGKILL'); } catch { /* already exited */ } }, 500); };
       const abort = (): void => { cancelled = true; kill(); };
@@ -68,10 +72,22 @@ export class BubblewrapBackend implements SandboxBackend {
       if (signal.aborted) abort();
       if (child.pid) started(child.pid);
       const collect = (stream: 'stdout' | 'stderr', chunk: Buffer): void => {
+        if (spoolFd !== null && spool) {
+          const room = Math.max(0, spool.maxBytes - spooledBytes);
+          if (room > 0) { const slice = chunk.subarray(0, room); fsModule.writeSync(spoolFd, slice); spooledBytes += slice.length; }
+          if (chunk.length > room) spoolTruncated = true;
+        }
         const remaining = Math.max(0, config.maxOutputBytes - bytes);
         const text = decoders[stream].write(chunk.subarray(0, remaining));
         bytes += chunk.length;
-        if (bytes > config.maxOutputBytes) { outputTruncated = true; kill(); }
+        if (bytes > config.maxOutputBytes) {
+          outputTruncated = true;
+          // With a spool configured the full output is preserved on disk, so a
+          // context overflow must NOT kill the process. Only exhausting the
+          // disk spool is fatal. Without a spool there is nowhere to put the
+          // rest, so the process is stopped.
+          if (!spool || spoolTruncated) kill();
+        }
         if (stream === 'stdout') stdout += text; else stderr += text;
         if (text) { try { output({ stream, text, truncated: outputTruncated }); } catch (error) { executionError = error instanceof Error ? error : new Error('Output consumer failed'); kill(); } }
       };
@@ -80,10 +96,11 @@ export class BubblewrapBackend implements SandboxBackend {
       const finish = (error?: Error, code: number | null = null, termination: string | null = null): void => {
         if (settled) return; settled = true;
         clearTimeout(timer); if (killTimer) clearTimeout(killTimer);
+        if (spoolFd !== null) { try { fsModule.closeSync(spoolFd); } catch { /* already closed */ } spoolFd = null; }
         signal.removeEventListener('abort', abort);
         stdout += decoders.stdout.end(); stderr += decoders.stderr.end();
         if ((error ?? executionError) && !cancelled && !timedOut && !outputTruncated) { reject(error ?? executionError ?? new Error('Sandbox execution failed')); return; }
-        resolvePromise({ exitCode: code, signal: termination, timedOut, cancelled, outputTruncated, stdout, stderr, durationMs: performance.now() - start, pid: child.pid ?? null, isolation: this.kind, command: { executable: config.executable, argv: config.argv }, limits: config });
+        resolvePromise({ exitCode: code, signal: termination, timedOut, cancelled, outputTruncated, stdout, stderr, durationMs: performance.now() - start, pid: child.pid ?? null, isolation: this.kind, command: { executable: config.executable, argv: config.argv }, limits: config, totalOutputBytes: bytes, spool: spool ? { path: spool.path, bytes: spooledBytes, truncated: spoolTruncated } : null });
       };
       child.once('error', error => finish(error));
       child.once('close', (code, termination) => finish(undefined, code, termination));

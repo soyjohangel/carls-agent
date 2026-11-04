@@ -22,6 +22,10 @@ User source code and uncommitted changes; credentials; approval integrity; run/e
 - WAL/FULL transactions; proposed/started/confirmed invocation states; checkpoints; lease claims; cancellation; recovery reconciliation; ambiguous effects block for review.
 - Real sandbox tests: non-root, NoNewPrivs, minimal env, denied `.env`, read-only config, discarded overlay writes, network blocked, timeout/cancel/output limits.
 
+## Process supervision (subphase 2.3)
+
+Mitigations now enforced and tested: no signal is sent on a PID whose recorded start ticks and boot id do not match the live process, so a reused PID belonging to another process is never signalled; cancellation targets the process group so grandchildren cannot survive a cancel; a sent signal is not treated as proof of exit; a tool is not complete until exit and stream closure; startup reconciliation reaps proven orphans and records unprovable ones. Residual: a process in an uninterruptible state may survive `SIGKILL` and is reported `orphaned` rather than killed; resource limits are `prlimit`-based, not cgroup-based; macOS paths are implemented but unverified.
+
 ## Residual risks / out of scope
 - Not a security audit or production guarantee. Kernel/user-namespace vulnerabilities, malicious operator config, compromised host root, and side channels are out of scope.
 - Validation runtime roots are operator-trusted; a malicious runtime root can undermine containment. Do not mount HOME, SSH, AWS, GnuPG, browser profiles, keychains, Docker socket, or engine state.
