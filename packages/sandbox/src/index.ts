@@ -11,6 +11,7 @@ export interface SandboxResult { exitCode: number | null; signal: string | null;
 /** Full output is spooled to disk with a hard cap; the context buffer stays bounded. */
 export interface SpoolOptions { path: string; maxBytes: number }
 export interface SandboxBackend { readonly kind: 'linux-bubblewrap'; probe(): { available: boolean; version: string; network: 'disabled'; uid: number }; run(workspace: string, config: ValidationConfig, signal: AbortSignal, output: (chunk: SandboxOutput) => void, started: (pid: number) => void, spool?: SpoolOptions): Promise<SandboxResult> }
+const capabilityCache = new Map<string, string | null>();
 const within = (root: string, child: string): boolean => { const rel = relative(root, child); return rel === '' || !rel.startsWith('..') && !isAbsolute(rel); };
 export class BubblewrapBackend implements SandboxBackend {
   readonly kind = 'linux-bubblewrap' as const;
@@ -19,7 +20,27 @@ export class BubblewrapBackend implements SandboxBackend {
     if (process.platform !== 'linux' || process.getuid?.() === 0) throw new Error('Sandbox requires Linux and a non-root engine UID');
     if (!existsSync(this.bwrap) || !existsSync(this.prlimit)) throw new Error('Sandbox unavailable: install bubblewrap and util-linux prlimit; no host fallback');
     const version = execFileSync(this.bwrap, ['--version'], { encoding: 'utf8', timeout: 3000 }).trim();
+    // A version string is NOT proof of isolation. Some hosts (nested VMs,
+    // restricted containers) ship bwrap but forbid mounting /proc inside a user
+    // namespace, so every real run would fail. Verify by ACTUALLY constructing
+    // the namespace once, and refuse to claim availability otherwise.
+    this.assertCapability();
     return { available: true, version, network: 'disabled', uid: process.getuid!() };
+  }
+  /** Cached, real namespace construction. Throws with the kernel's own reason. */
+  private assertCapability(): void {
+    const key = `${this.bwrap}:${process.getuid!()}`;
+    const cached = capabilityCache.get(key);
+    if (cached !== undefined) { if (cached !== null) throw new Error(cached); return; }
+    try {
+      execFileSync(this.bwrap, ['--unshare-all', '--ro-bind', '/usr', '/usr', '--symlink', 'usr/bin', '/bin', '--symlink', 'usr/lib', '/lib', '--symlink', 'usr/lib64', '/lib64', '--proc', '/proc', '--dev', '/dev', '--', '/usr/bin/true'], { timeout: 8000, stdio: ['ignore', 'ignore', 'pipe'] });
+      capabilityCache.set(key, null);
+    } catch (error) {
+      const stderr = (error as { stderr?: Buffer }).stderr?.toString().trim() ?? '';
+      const reason = `Sandbox unavailable: bubblewrap cannot construct a namespace on this host${stderr ? ` (${stderr.split('\n')[0]})` : ''}. No host fallback is permitted.`;
+      capabilityCache.set(key, reason);
+      throw new Error(reason);
+    }
   }
   fingerprint(workspace: string, config: ValidationConfig): string { return sha256(JSON.stringify({ workspace: realpathSync(workspace), config, backend: this.probe(), runtimeRoot: this.runtimeRoot })); }
   args(workspace: string, config: ValidationConfig): string[] {

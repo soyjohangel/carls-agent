@@ -138,9 +138,9 @@ describe('output limits and platform reporting', () => {
     const project = tempProject();
     cleanups.push(() => project.cleanup());
     const backend = new BubblewrapBackend();
-    let available = true;
-    try { backend.probe(); } catch { available = false; }
-    if (!available) { expect(available).toBe(false); return; }
+    let available = true; let reason = '';
+    try { backend.probe(); } catch (error) { available = false; reason = error instanceof Error ? error.message : String(error); }
+    if (!available) { process.stderr.write(`[output-limit test] SKIPPED: ${reason}\n`); expect(available).toBe(false); return; }
     const chunks: string[] = [];
     const result = await backend.run(project.workspace, {
       executable: '/bin/sh', argv: ['-c', 'head -c 400000 /dev/zero | tr "\\0" "x"'],

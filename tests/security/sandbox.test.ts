@@ -3,7 +3,9 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BubblewrapBackend } from '@carls/sandbox';
 import { validationConfigSchema } from '@carls/contracts';
-import { tempProject, runtimeRoot, type TempProject } from '../fixtures/helpers.js';
+import { tempProject, runtimeRoot, sandboxCapability, type TempProject } from '../fixtures/helpers.js';
+const capability = sandboxCapability();
+if (!capability.available) process.stderr.write(`[sandbox tests] SKIPPED: ${capability.reason}\n`);
 const projects: TempProject[] = [];
 afterEach(() => { for (const p of projects.splice(0)) p.cleanup(); });
 function project() { const p = tempProject(); projects.push(p); return p; }
@@ -13,7 +15,7 @@ async function runScript(p: TempProject, script: string, overrides: Record<strin
   const result = await backend.run(p.workspace, config(['-e', script], overrides), signal, chunk => { out += chunk.text; }, () => undefined);
   return { result, out };
 }
-test('real sandbox: non-root, minimal env, no host secrets, network disabled, overlay writes discarded, config read-only', async () => {
+test.skipIf(!capability.available)('real sandbox: non-root, minimal env, no host secrets, network disabled, overlay writes discarded, config read-only', async () => {
   const p = project();
   const script = `
     const fs = require('node:fs'); const net = require('node:net');
@@ -45,19 +47,19 @@ test('real sandbox: non-root, minimal env, no host secrets, network disabled, ov
   expect(readFileSync(join(p.workspace, 'package.json'), 'utf8')).toContain('authorized-fixture');
   expect(readFileSync(join(p.workspace, '.env'), 'utf8')).toContain('never-read-this');
 });
-test('real sandbox enforces wall-time timeout and kills the process tree', async () => {
+test.skipIf(!capability.available)('real sandbox enforces wall-time timeout and kills the process tree', async () => {
   const p = project();
   const { result } = await runScript(p, 'setInterval(()=>{},1000);', { timeoutMs: 400 });
   expect(result.timedOut).toBe(true);
   expect(result.exitCode === null || result.exitCode !== 0).toBe(true);
 });
-test('real sandbox cancellation is explicit and terminates the child', async () => {
+test.skipIf(!capability.available)('real sandbox cancellation is explicit and terminates the child', async () => {
   const p = project(); const controller = new AbortController();
   setTimeout(() => controller.abort(), 150);
   const { result } = await runScript(p, 'setInterval(()=>{},1000);', {}, controller.signal);
   expect(result.cancelled).toBe(true);
 });
-test('real sandbox truncates excessive output and does not report success', async () => {
+test.skipIf(!capability.available)('real sandbox truncates excessive output and does not report success', async () => {
   const p = project();
   const { result } = await runScript(p, 'process.stdout.write("x".repeat(5000));', { maxOutputBytes: 1024 });
   expect(result.outputTruncated).toBe(true);

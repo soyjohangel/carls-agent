@@ -2,13 +2,15 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { main } from '../../apps/cli/src/main.js';
-import { standardScript, ScriptedProvider, openTest, tempProject, readText, type TempProject } from '../fixtures/helpers.js';
+import { standardScript, ScriptedProvider, openTest, sandboxCapability, tempProject, readText, type TempProject } from '../fixtures/helpers.js';
+const capability = sandboxCapability();
+if (!capability.available) process.stderr.write(`[vertical tests] SKIPPED: ${capability.reason}\n`);
 const projects: TempProject[] = [];
 afterEach(() => { for (const project of projects.splice(0)) project.cleanup(); });
 function project() { const p = tempProject(); projects.push(p); return p; }
 
 describe('real filesystem + SQLite + sandbox; scripted provider is TEST ONLY', () => {
-  test('ASK persists approval, applies real patch, runs real test, resumes same run without replay', async () => {
+  test.skipIf(!capability.available)('ASK persists approval, applies real patch, runs real test, resumes same run without replay', async () => {
     const p = project(); const provider = new ScriptedProvider(standardScript); const client = openTest(p, provider);
     try {
       const run = await client.run({ workspace: p.workspace, objective: 'Inspect and fix addition, then run its test.', mode: 'ask' });
@@ -44,7 +46,7 @@ describe('real filesystem + SQLite + sandbox; scripted provider is TEST ONLY', (
       expect(JSON.stringify(client.repository.events.after(run.id, 0, 10000))).not.toContain('never-read-this');
     } finally { client.close(); }
   });
-  test('ACCEPT_EDITS edits ordinary code but still asks for validation', async () => {
+  test.skipIf(!capability.available)('ACCEPT_EDITS edits ordinary code but still asks for validation', async () => {
     const p = project(); const client = openTest(p, new ScriptedProvider(standardScript));
     try { const run = await client.run({ workspace: p.workspace, objective: 'Fix and test addition', mode: 'accept-edits' }); expect(run.state).toBe('waiting_approval'); expect(readText(p, 'src/add.mjs')).toContain('a + b'); expect(client.repository.approvals(run.id).filter(a => a.action === 'fs.patch')).toHaveLength(0); expect(client.repository.approvals(run.id)[0]?.action).toBe('validation.run'); } finally { client.close(); }
   });
