@@ -4,10 +4,10 @@
   "timedOut": false,
   "cancelled": false,
   "outputTruncated": false,
-  "stdout": "✔ adds numbers (0.751802ms)\nℹ tests 1\nℹ suites 0\nℹ pass 1\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 60.547013\n",
+  "stdout": "✔ adds numbers (0.919246ms)\nℹ tests 1\nℹ suites 0\nℹ pass 1\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 51.727905\n",
   "stderr": "",
-  "durationMs": 119.62455599999998,
-  "pid": 6955,
+  "durationMs": 98.15233900000004,
+  "pid": 2873,
   "isolation": "linux-bubblewrap",
   "command": {
     "executable": "/home/user/.local/carls-runtime/node24/bin/node",

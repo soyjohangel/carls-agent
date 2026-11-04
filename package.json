@@ -16,6 +16,7 @@
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm smoke",
     "smoke": "node scripts/smoke.mjs",
     "demo": "pnpm build && node tests/integration/demo.mjs",
+    "demo:evidence": "pnpm build && node tests/integration/demo.mjs --write-evidence",
     "design:validate": "pnpm build && node scripts/validate-design.mjs",
     "carls": "node apps/cli/dist/main.js"
   },

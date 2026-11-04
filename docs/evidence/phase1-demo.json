@@ -4,20 +4,20 @@
   "kind": "deterministic-demo",
   "liveProviderVerified": false,
   "provider": "scripted-test-double",
-  "runId": "874052d4-6516-40b4-a0c6-b2e4d0842920",
+  "runId": "b96bd61d-253d-42db-8d19-4f417ed58bf3",
   "state": "completed",
   "model": "DEMO-SCRIPTED-NOT-LIVE",
   "costUsd": null,
   "approvals": [
     {
-      "id": "ae785b62-18e6-432b-b09d-545692004290",
+      "id": "37323a8b-e9e0-408a-985c-963ebf0338a4",
       "action": "fs.patch",
       "state": "allowed",
       "scope": "run",
       "actorId": "demo-operator"
     },
     {
-      "id": "72296fc1-dfbf-45ff-a5ae-058691fede76",
+      "id": "214a52b8-a6b8-4854-980f-4f65feb05623",
       "action": "validation.run",
       "state": "allowed",
       "scope": "run",
@@ -54,7 +54,7 @@
   "patchStarts": 1,
   "validationExitCode": 0,
   "checkpoint": {
-    "id": "73d86048-37f1-4f93-8f3b-1911b801edfe",
+    "id": "d44643ee-f31d-412d-80aa-416efcd8cd03",
     "sequence": 16,
     "nextAction": "done"
   },

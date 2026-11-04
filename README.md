@@ -56,9 +56,10 @@ node apps/cli/dist/main.js artifacts <run-id>
 
 ## Deterministic demo
 ```bash
-pnpm demo
+pnpm demo            # asserts invariants, prints evidence, writes nothing
+pnpm demo:evidence   # also refreshes the committed artifacts in docs/evidence/
 ```
-The demo uses a **test-only scripted provider** under `tests/integration/demo.mjs`. Filesystem, SQLite, approvals, patch, Bubblewrap validation, checkpoints, and resume are real. Evidence is written to `docs/evidence/phase1-demo.json`, `phase1-demo.diff`, and `phase1-validation.json`. This does not count as live-provider verification.
+The demo uses a **test-only scripted provider** under `tests/integration/demo.mjs`. Filesystem, SQLite, approvals, patch, Bubblewrap validation, checkpoints, and resume are real. Committed evidence lives in `docs/evidence/phase1-demo.json`, `phase1-demo.diff`, and `phase1-validation.json`; refresh it explicitly with `pnpm demo:evidence`. `pnpm verify` intentionally leaves those files untouched so the worktree stays clean. This does not count as live-provider verification.
 
 ## Layout
 - `packages/contracts`: Zod/JSON Schema run/event/tool/approval/checkpoint contracts.

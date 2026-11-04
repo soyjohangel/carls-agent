@@ -5,24 +5,24 @@ $ vitest run
 
 [1m[46m RUN [49m[22m [36mv4.1.0 [39m[90m/home/user/carls-agent[39m
 
- [32m✓[39m tests/integration/vertical.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 1306[2mms[22m[39m
-     [33m[2m✓[22m[39m ASK persists approval, applies real patch, runs real test, resumes same run without replay [33m 582[2mms[22m[39m
- [32m✓[39m tests/recovery/recovery.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 1175[2mms[22m[39m
-   [33m[2m✓[22m[39m cancellation during provider streaming is durable and terminal [33m 360[2mms[22m[39m
-   [33m[2m✓[22m[39m second engine cannot claim an active run [33m 369[2mms[22m[39m
- [32m✓[39m tests/security/sandbox.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 681[2mms[22m[39m
-   [33m[2m✓[22m[39m real sandbox enforces wall-time timeout and kills the process tree [33m 410[2mms[22m[39m
- [32m✓[39m tests/unit/storage.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 188[2mms[22m[39m
- [32m✓[39m tests/integration/streaming.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 87[2mms[22m[39m
- [32m✓[39m tests/unit/sse.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 27[2mms[22m[39m
- [32m✓[39m tests/security/filesystem.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 23[2mms[22m[39m
- [32m✓[39m tests/unit/policy.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 11[2mms[22m[39m
- [32m✓[39m tests/unit/terminal.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m tests/recovery/recovery.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 1047[2mms[22m[39m
+   [33m[2m✓[22m[39m cancellation during provider streaming is durable and terminal [33m 353[2mms[22m[39m
+   [33m[2m✓[22m[39m second engine cannot claim an active run [33m 359[2mms[22m[39m
+ [32m✓[39m tests/integration/vertical.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 1037[2mms[22m[39m
+     [33m[2m✓[22m[39m ASK persists approval, applies real patch, runs real test, resumes same run without replay [33m 457[2mms[22m[39m
+ [32m✓[39m tests/security/sandbox.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 641[2mms[22m[39m
+   [33m[2m✓[22m[39m real sandbox enforces wall-time timeout and kills the process tree [33m 408[2mms[22m[39m
+ [32m✓[39m tests/unit/storage.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 164[2mms[22m[39m
+ [32m✓[39m tests/integration/streaming.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 60[2mms[22m[39m
+ [32m✓[39m tests/unit/sse.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m tests/security/filesystem.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+ [32m✓[39m tests/unit/policy.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m tests/unit/terminal.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 3[2mms[22m[39m
 
 [2m Test Files [22m [1m[32m9 passed[39m[22m[90m (9)[39m
 [2m      Tests [22m [1m[32m38 passed[39m[22m[90m (38)[39m
-[2m   Start at [22m 21:48:31
-[2m   Duration [22m 6.19s[2m (transform 278ms, setup 0ms, import 1.42s, tests 3.50s, environment 1ms)[22m
+[2m   Start at [22m 00:21:42
+[2m   Duration [22m 5.03s[2m (transform 221ms, setup 0ms, import 1.07s, tests 3.00s, environment 1ms)[22m
 
 $ tsc -b && node scripts/copy-assets.mjs
 $ node scripts/smoke.mjs
@@ -45,20 +45,20 @@ Validated CARLS / precision instrument; JSON Schema generated from the same Zod 
   "kind": "deterministic-demo",
   "liveProviderVerified": false,
   "provider": "scripted-test-double",
-  "runId": "874052d4-6516-40b4-a0c6-b2e4d0842920",
+  "runId": "e19bb46d-f9ba-48a3-8c42-da909790fe2c",
   "state": "completed",
   "model": "DEMO-SCRIPTED-NOT-LIVE",
   "costUsd": null,
   "approvals": [
     {
-      "id": "ae785b62-18e6-432b-b09d-545692004290",
+      "id": "e961aec6-1bef-4a17-a60c-28804b0cca65",
       "action": "fs.patch",
       "state": "allowed",
       "scope": "run",
       "actorId": "demo-operator"
     },
     {
-      "id": "72296fc1-dfbf-45ff-a5ae-058691fede76",
+      "id": "3be182f5-bbc5-4b99-8106-33445409d5b2",
       "action": "validation.run",
       "state": "allowed",
       "scope": "run",
@@ -95,7 +95,7 @@ Validated CARLS / precision instrument; JSON Schema generated from the same Zod 
   "patchStarts": 1,
   "validationExitCode": 0,
   "checkpoint": {
-    "id": "73d86048-37f1-4f93-8f3b-1911b801edfe",
+    "id": "f110d6ac-eeb6-45e9-872b-0582d973939f",
     "sequence": 16,
     "nextAction": "done"
   },
@@ -103,4 +103,5 @@ Validated CARLS / precision instrument; JSON Schema generated from the same Zod 
   "finalSource": "export function add(a, b) {\n  return a + b;\n}\n",
   "secretSentinelPresentInEvents": false
 }
+Demo invariants passed; evidence not written (use --write-evidence to refresh committed artifacts).
 Smoke passed: CLI, schema, doctor, palette, deterministic vertical demo. Live provider remains unverified without credentials.

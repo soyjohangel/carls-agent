@@ -1,5 +1,8 @@
 // Deterministic Phase 1 demo. The provider below is a TEST DOUBLE, not a live model.
 // Filesystem, SQLite, approvals, patch, Bubblewrap validation, checkpoints and resume are real.
+// Usage: node tests/integration/demo.mjs [--write-evidence]
+// Without --write-evidence the demo only asserts invariants and prints evidence to stdout,
+// so `pnpm verify` never rewrites the committed evidence files (keeps the worktree clean).
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -7,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { CarlsClient } from '@carls/sdk';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
+const writeEvidence = process.argv.includes('--write-evidence');
 const runtimeRoot = dirname(dirname(process.execPath));
 const root = mkdtempSync(join(tmpdir(), 'carls-demo-'));
 const workspace = join(root, 'project'); const state = join(root, 'state'); const config = join(root, 'operator-config.json');
@@ -74,9 +78,20 @@ try {
     finalSource: readFileSync(join(workspace, 'src/add.mjs'), 'utf8'),
     secretSentinelPresentInEvents: JSON.stringify(events).includes('do-not-read')
   };
-  mkdirSync(join(repoRoot, 'docs/evidence'), { recursive: true });
-  writeFileSync(join(repoRoot, 'docs/evidence/phase1-demo.json'), JSON.stringify(evidence, null, 2) + '\n');
-  writeFileSync(join(repoRoot, 'docs/evidence/phase1-demo.diff'), diff);
-  writeFileSync(join(repoRoot, 'docs/evidence/phase1-validation.json'), validationOutput);
+  const assert = (condition, message) => { if (!condition) throw new Error(`Demo invariant failed: ${message}`); };
+  assert(evidence.patchStarts === 1, 'patch must start exactly once across approvals and resumes');
+  assert(evidence.validationExitCode === 0, 'real validation must exit 0');
+  assert(evidence.checkpoint.nextAction === 'done', 'final checkpoint must be done');
+  assert(evidence.invocations.every(i => i.state === 'completed' && i.ok === true), 'every invocation must be confirmed successful');
+  assert(evidence.approvals.length === 2 && evidence.approvals.every(a => a.state === 'allowed'), 'both effects must be explicitly approved');
+  assert(evidence.secretSentinelPresentInEvents === false, 'workspace secret must never reach the event log');
+  assert(evidence.finalSource.includes('a + b'), 'patched source must contain the fix');
+  if (writeEvidence) {
+    mkdirSync(join(repoRoot, 'docs/evidence'), { recursive: true });
+    writeFileSync(join(repoRoot, 'docs/evidence/phase1-demo.json'), JSON.stringify(evidence, null, 2) + '\n');
+    writeFileSync(join(repoRoot, 'docs/evidence/phase1-demo.diff'), diff);
+    writeFileSync(join(repoRoot, 'docs/evidence/phase1-validation.json'), validationOutput);
+  }
   console.log(JSON.stringify(evidence, null, 2));
+  console.log(writeEvidence ? 'Demo invariants passed; evidence written to docs/evidence/.' : 'Demo invariants passed; evidence not written (use --write-evidence to refresh committed artifacts).');
 } finally { client.close(); rmSync(root, { recursive: true, force: true }); }

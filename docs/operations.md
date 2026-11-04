@@ -20,3 +20,6 @@ Turn/tool/wall-time/reported-token budgets are enforced. Cost is unknown (`null`
 
 ## Backup
 Stop workers, then copy the state directory including SQLite WAL/SHM or use SQLite backup tooling. Artifacts are required for checkpoint integrity.
+
+## Reproducing evidence
+`pnpm verify` and `pnpm demo` assert the demo invariants but do not rewrite committed evidence. Run `pnpm demo:evidence` to regenerate `docs/evidence/phase1-demo.json`, `phase1-demo.diff` and `phase1-validation.json`; run/approval identifiers change on every execution, so commit the refreshed files together with the matching verify log.

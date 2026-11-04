@@ -28,7 +28,7 @@ node apps/cli/dist/main.js --help
 Live run requires operator config and credentials as documented in README.md.
 
 ## Real verification results
-Command: `pnpm verify` (lint, typecheck, unit/integration/security/recovery/streaming tests, build, smoke/demo). Result: **passed** locally on the phase branch and again on merged `main`. Full logs: `docs/evidence/phase1-verify.log`, `docs/evidence/phase1-verify-main.log`. Remote CI status: `docs/evidence/github-ci-status.json`.
+Command: `pnpm verify` (lint, typecheck, unit/integration/security/recovery/streaming tests, build, smoke/demo). Result: **passed** locally on the phase branch and again on merged `main`. Full logs: `docs/evidence/phase1-verify.log`, `docs/evidence/phase1-verify-main.log`. Remote CI status: `docs/evidence/github-ci-status.json` (rechecked 2026-11-04: still HTTP 422, account-level restriction unchanged).
 - Tests: 9 files, 38 tests passed.
 - Lint: ESLint max-warnings=0 passed.
 - Typecheck: strict project + tests passed.
@@ -41,6 +41,9 @@ Command: `pnpm verify` (lint, typecheck, unit/integration/security/recovery/stre
 
 ## Checkpoint / resume evidence
 Integration tests verify same-run resume, one patch start, matching tool messages, checkpoint `done`, external concurrent-edit block, started-patch hash reconciliation without replay, ambiguous validation block, expired approval persistence, active-lease exclusion, and durable cancellation. Demo checkpoint sequence 16, nextAction `done`.
+
+## Reproducibility
+`pnpm verify` and `pnpm demo` assert the demo invariants (single patch start, real validation exit 0, both effects approved, final checkpoint `done`, no secret in the event log) without rewriting committed evidence. A smoke guard hashes `docs/evidence/phase1-demo.*` and `phase1-validation.json` before/after the demo and fails if they change, so the verification gate leaves the worktree clean. Refresh artifacts explicitly with `pnpm demo:evidence`.
 
 ## Risks / limitations
 See `docs/security/threat-model.md` and `docs/operations.md`. Not production-ready or audited. Live provider, cost, model compatibility, and remote acceptance remain unknown. No universal exactly-once. Linux only. No daemon/TUI/web/MCP/browser/skills/memory/subagents.
