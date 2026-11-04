@@ -30,7 +30,7 @@ describe('Phase 1 -> Phase 3 migration', () => {
       const migrated = new Database(dir);
       try {
         const versions = (migrated.db.prepare('SELECT version FROM migrations ORDER BY version').all() as { version: string }[]).map(row => row.version);
-        expect(versions).toEqual(['001_phase1.sql', '002_phase2_daemon.sql', '003_phase3_orchestration.sql', '004_phase3_campaign_runtime.sql', '005_phase3_result_gate.sql']);
+        expect(versions).toEqual(['001_phase1.sql', '002_phase2_daemon.sql', '003_phase3_orchestration.sql', '004_phase3_campaign_runtime.sql', '005_phase3_result_gate.sql', '006_phase3_reviews_and_child_budget.sql']);
         expect((migrated.db.prepare('SELECT root FROM workspaces WHERE id=?').get('ws_legacy') as { root: string }).root).toBe('/tmp/legacy');
         expect((migrated.db.prepare('SELECT state FROM runs WHERE id=?').get('run_legacy') as { state: string }).state).toBe('completed');
         // New scheduling columns exist with conservative defaults on legacy rows.
@@ -46,7 +46,7 @@ describe('Phase 1 -> Phase 3 migration', () => {
       // Reopening must be idempotent, not re-apply migrations.
       const reopened = new Database(dir);
       try {
-        expect((reopened.db.prepare('SELECT COUNT(*) AS n FROM migrations').get() as { n: number }).n).toBe(5);
+        expect((reopened.db.prepare('SELECT COUNT(*) AS n FROM migrations').get() as { n: number }).n).toBe(6);
         expect((reopened.db.prepare('SELECT COUNT(*) AS n FROM runs').get() as { n: number }).n).toBe(1);
       } finally { reopened.close(); }
     } finally { rmSync(dir, { recursive: true, force: true }); }

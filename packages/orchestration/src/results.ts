@@ -1,5 +1,6 @@
 import { workerResultSchema, type ExecutionEvidence, type TaskSpec, type WorkerResult } from '@carls/contracts';
 import { matches } from '@carls/policy';
+import { isExecutedState, normalizeWorkerResult } from './evidence.js';
 import type { EffectivePermissions } from './permissions.js';
 
 // A worker's summary is prose. Prose is not evidence. This validator accepts a
@@ -13,6 +14,9 @@ export interface RejectionReason {
     | 'task-mismatch'
     | 'role-mismatch'
     | 'unverified-invocation'
+    | 'denied-invocation'
+    | 'duplicate-command-claim'
+    | 'tool-mismatch'
     | 'unverified-modification'
     | 'out-of-scope-modification'
     | 'unverified-test'
@@ -72,7 +76,9 @@ export function validateWorkerResult(
   evidence: ExecutionEvidence,
   effective: EffectivePermissions
 ): ValidationOutcome {
-  const parsed = workerResultSchema.safeParse(raw);
+  // Read compatibility: legacy results cited an internal invocationId.
+  const { value: normalized } = normalizeWorkerResult(raw, evidence);
+  const parsed = workerResultSchema.safeParse(normalized);
   if (!parsed.success) {
     return {
       accepted: false,
@@ -88,11 +94,25 @@ export function validateWorkerResult(
   if (result.taskId !== spec.id) reasons.push({ code: 'task-mismatch', detail: `result claims task ${result.taskId}, expected ${spec.id}` });
   if (result.role !== spec.role) reasons.push({ code: 'role-mismatch', detail: `result claims role ${result.role}, spec role is ${spec.role}` });
 
-  const recordedInvocations = new Set(evidence.invocationIds);
+  const byCallId = new Map(evidence.calls.map(call => [call.callId, call]));
+  const claimed = new Set<string>();
   for (const command of result.commandsRun) {
-    if (!recordedInvocations.has(command.invocationId)) {
-      reasons.push({ code: 'unverified-invocation', detail: `invocation ${command.invocationId} is not in the journal` });
+    if (claimed.has(command.callId)) {
+      reasons.push({ code: 'duplicate-command-claim', detail: `callId ${command.callId} is claimed more than once` });
+      continue;
     }
+    claimed.add(command.callId);
+
+    const recorded = byCallId.get(command.callId);
+    if (!recorded) {
+      reasons.push({ code: 'unverified-invocation', detail: `callId ${command.callId} is not in the journal` });
+    } else if (!isExecutedState(recorded.state)) {
+      // A denied or never-executed proposal is not work performed.
+      reasons.push({ code: 'denied-invocation', detail: `callId ${command.callId} was ${recorded.state}, never executed` });
+    } else if (recorded.tool !== command.tool) {
+      reasons.push({ code: 'tool-mismatch', detail: `callId ${command.callId} ran ${recorded.tool}, not ${command.tool}` });
+    }
+
     if (!effective.tools.includes(command.tool)) {
       reasons.push({ code: 'unverified-invocation', detail: `claims tool ${command.tool}, which this worker was not granted` });
     }
@@ -120,7 +140,7 @@ export function validateWorkerResult(
 
   if (result.state === 'completed') {
     // "Done" needs at least one recorded fact. A confident summary alone is not one.
-    const hasEvidence = evidence.invocationIds.length > 0 || evidence.modifiedFiles.length > 0 || evidence.tests.length > 0;
+    const hasEvidence = evidence.calls.some(call => isExecutedState(call.state)) || evidence.modifiedFiles.length > 0 || evidence.tests.length > 0;
     if (!hasEvidence) reasons.push({ code: 'completion-without-evidence', detail: 'completed claimed with an empty execution journal; the summary is not proof' });
     if (result.tests.some(test => test.status === 'failed')) reasons.push({ code: 'failing-tests', detail: 'completed claimed while a reported test failed' });
   }

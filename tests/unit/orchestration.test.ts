@@ -246,7 +246,10 @@ describe('worker result validation', () => {
     artifacts: [], modifiedFiles: ['src/add.mjs'], commandsRun: [], tests: [{ name: 'adds numbers', status: 'passed', detail: 'ok' }],
     output: null, sources: [], risks: [], unverified: [], nextAction: 'integrate'
   };
-  const evidence: ExecutionEvidence = { invocationIds: [], modifiedFiles: ['src/add.mjs'], tests: [{ name: 'adds numbers', status: 'passed', detail: 'ok' }] };
+  const evidence: ExecutionEvidence = {
+    calls: [{ callId: 'read-1', invocationId: 'inv-1', tool: 'fs.read', state: 'completed' }],
+    modifiedFiles: ['src/add.mjs'], tests: [{ name: 'adds numbers', status: 'passed', detail: 'ok' }]
+  };
 
   test('a well-evidenced result inside scope is accepted', () => {
     const outcome = validateWorkerResult(base, task, evidence, effective);
@@ -255,7 +258,7 @@ describe('worker result validation', () => {
   });
 
   test('a confident summary with an empty journal is not proof of execution', () => {
-    const outcome = validateWorkerResult({ ...base, modifiedFiles: [] }, task, { invocationIds: [], modifiedFiles: [], tests: [] }, effective);
+    const outcome = validateWorkerResult({ ...base, modifiedFiles: [] }, task, { calls: [], modifiedFiles: [], tests: [] }, effective);
     expect(outcome.accepted).toBe(false);
     expect(outcome.state).not.toBe('completed');
     expect(outcome.reasons.map(r => r.code)).toContain('completion-without-evidence');
@@ -279,10 +282,62 @@ describe('worker result validation', () => {
     expect(outcome.reasons.map(r => r.code)).toContain('test-contradiction');
   });
 
-  test('an invented invocation id is rejected', () => {
-    const outcome = validateWorkerResult({ ...base, commandsRun: [{ invocationId: 'ghost', tool: 'fs.patch', argumentDigest: 'a'.repeat(64), exitCode: 0 }] }, task, evidence, effective);
+  test('a command citing a valid callId is accepted', () => {
+    const outcome = validateWorkerResult({ ...base, commandsRun: [{ callId: 'read-1', tool: 'fs.read', exitCode: null }] }, task, evidence, effective);
+    expect(outcome.accepted).toBe(true);
+  });
+
+  test('an invented callId is rejected', () => {
+    const outcome = validateWorkerResult({ ...base, commandsRun: [{ callId: 'ghost', tool: 'fs.read', exitCode: null }] }, task, evidence, effective);
     expect(outcome.accepted).toBe(false);
     expect(outcome.reasons.map(r => r.code)).toContain('unverified-invocation');
+  });
+
+  test('a callId that was DENIED is not work performed', () => {
+    const denied: ExecutionEvidence = { ...evidence, calls: [{ callId: 'patch-1', invocationId: 'inv-2', tool: 'fs.patch', state: 'denied' }] };
+    const outcome = validateWorkerResult({ ...base, commandsRun: [{ callId: 'patch-1', tool: 'fs.patch', exitCode: null }] }, task, denied, effective);
+    expect(outcome.accepted).toBe(false);
+    expect(outcome.reasons.map(r => r.code)).toContain('denied-invocation');
+  });
+
+  test('a callId proposed but never executed is rejected too', () => {
+    const proposed: ExecutionEvidence = { ...evidence, calls: [{ callId: 'p', invocationId: 'i', tool: 'fs.read', state: 'proposed' }] };
+    const outcome = validateWorkerResult({ ...base, commandsRun: [{ callId: 'p', tool: 'fs.read', exitCode: null }] }, task, proposed, effective);
+    expect(outcome.reasons.map(r => r.code)).toContain('denied-invocation');
+  });
+
+  test('a duplicated callId claim is rejected, not counted twice', () => {
+    const outcome = validateWorkerResult({ ...base, commandsRun: [
+      { callId: 'read-1', tool: 'fs.read', exitCode: null },
+      { callId: 'read-1', tool: 'fs.read', exitCode: null }
+    ] }, task, evidence, effective);
+    expect(outcome.accepted).toBe(false);
+    expect(outcome.reasons.map(r => r.code)).toContain('duplicate-command-claim');
+  });
+
+  test('claiming a different tool than the journal recorded is rejected', () => {
+    const outcome = validateWorkerResult({ ...base, commandsRun: [{ callId: 'read-1', tool: 'fs.patch', exitCode: null }] }, task, evidence, effective);
+    expect(outcome.accepted).toBe(false);
+    expect(outcome.reasons.map(r => r.code)).toContain('tool-mismatch');
+  });
+
+  test('a legacy result citing invocationId is migrated to callId and accepted', () => {
+    const legacy = { ...base, commandsRun: [{ invocationId: 'inv-1', tool: 'fs.read', argumentDigest: 'a'.repeat(64), exitCode: null }] };
+    const outcome = validateWorkerResult(legacy, task, evidence, effective);
+    expect(outcome.accepted).toBe(true);
+  });
+
+  test('an unresolvable legacy invocationId is rejected, never silently accepted', () => {
+    const legacy = { ...base, commandsRun: [{ invocationId: 'inv-unknown', tool: 'fs.read', argumentDigest: 'a'.repeat(64), exitCode: null }] };
+    const outcome = validateWorkerResult(legacy, task, evidence, effective);
+    expect(outcome.accepted).toBe(false);
+    expect(outcome.reasons.map(r => r.code)).toContain('unverified-invocation');
+  });
+
+  test('individual test names remain unverifiable and are still rejected', () => {
+    const outcome = validateWorkerResult({ ...base, tests: [{ name: 'all 500 unit tests', status: 'passed', detail: 'green' }] }, task, evidence, effective);
+    expect(outcome.accepted).toBe(false);
+    expect(outcome.reasons.map(r => r.code)).toContain('unverified-test');
   });
 
   test('a malformed result is rejected and never integrated', () => {

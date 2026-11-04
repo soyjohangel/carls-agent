@@ -54,20 +54,25 @@ Una UI puede construirse **solo como cliente** de esa API. No debe abrir SQLite.
 
 ## Brechas de orquestación que una UI haría visibles
 
-- No hay traspaso automatizado revisor → integrador.
+- ~~No hay traspaso automatizado revisor → integrador~~: **hecho en 3.1d**. El
+  integrador solo se admite si cada dependencia de tipo worker tiene un veredicto
+  favorable persistido, firmado por otra tarea y otro run. Sin veredicto la campaña
+  **espera**. Los veredictos se exponen en `reviews` (autor, criterio, evidencia, fecha).
 - ~~La validación de `WorkerResult` no está conectada al asentamiento~~: **hecho en
   3.1c**. Una hija solo se completa si su resultado pasa la puerta de evidencia; el
   veredicto y su recuento de pruebas quedan persistidos y visibles por API/CLI.
-- `commandsRun` exige un `invocationId` interno que un modelo real no conoce; debe
-  pasar a `callId` antes de una prueba viva.
-- No hay presupuesto por hija, solo agregado.
+- ~~`commandsRun` exige un `invocationId` interno~~: **hecho en 3.1d**, ahora se
+  reclama por `callId` y los resultados antiguos se migran de forma explícita.
+- ~~No hay presupuesto por hija, solo agregado~~: **hecho en 3.1d**. Cada hija recibe
+  una cuota acotada que aplica el motor; `childBudget` y `budgetNotes` son visibles
+  por API/CLI.
 - El coordinador depende de que el modelo devuelva JSON válido; un modelo real
   que no lo haga **falla la campaña** en lugar de reintentar. Sin prueba viva.
 
 ## Recomendación de orden
 
-1. Cerrar el resto de 3.1: traspaso revisor/integrador, `callId` en `commandsRun`
-   y presupuesto por hija. (La puerta de evidencia ya está hecha en 3.1c.)
+1. Cerrar el resto de 3.1. (Puerta de evidencia en 3.1c; traspaso revisor/integrador,
+   `callId` y presupuesto por hija en 3.1d. Falta la prueba con modelo real.)
 2. Eventos y proyección con `campaignId` (contrato aditivo, `API_VERSION` sigue en 1
    mientras sea compatible).
 3. Retención de estado y medición de reconexión SSE.

@@ -1,0 +1,52 @@
+$ node scripts/with-gate-lock.mjs test -- bash scripts/run-tests.sh
+
+[1m[46m RUN [49m[22m [36mv4.1.0 [39m[90m/home/user/carls-agent[39m
+
+ [32m✓[39m tests/integration/fresh-checkout.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 51393[2mms[22m[39m
+     [33m[2m✓[22m[39m lint, typecheck and test each pass with no dist/ or *.tsbuildinfo present [33m 51391[2mms[22m[39m
+(node:36632) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGTERM listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:36632) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGINT listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+ [32m✓[39m tests/integration/campaigns.test.ts [2m([22m[2m17 tests[22m[2m)[22m[33m 3871[2mms[22m[39m
+     [33m[2m✓[22m[39m the coordinator runs as an ordinary run in PLAN mode and its plan becomes child tasks [33m 377[2mms[22m[39m
+     [33m[2m✓[22m[39m cancelling a campaign stops it and is reflected in its tasks [33m 465[2mms[22m[39m
+     [33m[2m✓[22m[39m a negative verdict blocks the integrator: it never runs [33m 818[2mms[22m[39m
+ [32m✓[39m tests/integration/vertical.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 1440[2mms[22m[39m
+     [33m[2m✓[22m[39m ASK persists approval, applies real patch, runs real test, resumes same run without replay [33m 585[2mms[22m[39m
+ [32m✓[39m tests/integration/approvals-modes.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 1490[2mms[22m[39m
+     [33m[2m✓[22m[39m a hostile README cannot widen an explicit deny even in YOLO [33m 438[2mms[22m[39m
+ [32m✓[39m tests/integration/provider-retry.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 2269[2mms[22m[39m
+     [33m[2m✓[22m[39m the engine retries a transient provider failure and then completes [33m 2064[2mms[22m[39m
+ [32m✓[39m tests/integration/daemon.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 1345[2mms[22m[39m
+     [33m[2m✓[22m[39m run continues after the creating client disconnects; attach replays history without duplicates [33m 424[2mms[22m[39m
+     [33m[2m✓[22m[39m approval resolved over HTTP resumes the same run without a second patch [33m 520[2mms[22m[39m
+ [32m✓[39m tests/recovery/recovery.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 1252[2mms[22m[39m
+   [33m[2m✓[22m[39m cancellation during provider streaming is durable and terminal [33m 366[2mms[22m[39m
+   [33m[2m✓[22m[39m second engine cannot claim an active run [33m 378[2mms[22m[39m
+ [32m✓[39m tests/integration/budgets.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 1131[2mms[22m[39m
+     [33m[2m✓[22m[39m sources are never summed into one indistinguishable number [33m 303[2mms[22m[39m
+ [32m✓[39m tests/integration/effect-journal.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 881[2mms[22m[39m
+     [33m[2m✓[22m[39m cut BEFORE started: nothing is journaled and the patch is not applied [33m 312[2mms[22m[39m
+ [32m✓[39m tests/security/sandbox.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 657[2mms[22m[39m
+   [33m[2m✓[22m[39m real sandbox enforces wall-time timeout and kills the process tree [33m 410[2mms[22m[39m
+ [32m✓[39m tests/unit/storage.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 207[2mms[22m[39m
+ [32m✓[39m tests/security/process-supervision.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 215[2mms[22m[39m
+ [32m✓[39m tests/unit/handoff.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 132[2mms[22m[39m
+ [32m✓[39m tests/unit/orchestration.test.ts [2m([22m[2m34 tests[22m[2m)[22m[32m 109[2mms[22m[39m
+ [32m✓[39m tests/integration/streaming.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 117[2mms[22m[39m
+ [32m✓[39m tests/unit/campaigns.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 98[2mms[22m[39m
+ [32m✓[39m tests/unit/scheduler.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 84[2mms[22m[39m
+ [32m✓[39m tests/unit/migration.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 68[2mms[22m[39m
+ [32m✓[39m tests/security/secrets.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 52[2mms[22m[39m
+ [32m✓[39m tests/unit/sse.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m tests/security/filesystem.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+ [32m✓[39m tests/unit/modes.test.ts [2m([22m[2m19 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m tests/unit/policy.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m tests/unit/evidence.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/terminal.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m25 passed[39m[22m[90m (25)[39m
+[2m      Tests [22m [1m[32m226 passed[39m[22m[90m (226)[39m
+[2m   Start at [22m 21:04:41
+[2m   Duration [22m 74.22s[2m (transform 683ms, setup 0ms, import 4.05s, tests 66.89s, environment 2ms)[22m
+

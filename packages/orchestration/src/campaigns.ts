@@ -3,6 +3,8 @@ import { taskSpecSchema, type AgentRole, type TaskSpec } from '@carls/contracts'
 import type { Database } from '@carls/storage';
 import type { Lease, Scheduler } from '@carls/scheduler';
 import { campaignStateSchema, type CampaignState } from './lifecycle.js';
+import type { ReviewRegistry } from './reviews.js';
+import type { ChildRunBudget } from './budget-share.js';
 
 // Campaigns add admission control ON TOP of the existing scheduler. They do not
 // create a second queue, a second daemon or a second permission system:
@@ -33,10 +35,13 @@ export interface AdmissionOptions {
   /** Global cap across all campaigns, in addition to the per-campaign cap. */
   globalSpecialistLimit?: number;
   now?: () => number;
+  /** When present, integrator tasks are gated on a persisted favourable review. */
+  reviews?: ReviewRegistry;
 }
 
 export class CampaignRegistry {
   private readonly now: () => number;
+  private readonly reviews: ReviewRegistry | null;
   readonly globalSpecialistLimit: number;
 
   constructor(
@@ -45,6 +50,7 @@ export class CampaignRegistry {
     options: AdmissionOptions = {}
   ) {
     this.now = options.now ?? (() => Date.now());
+    this.reviews = options.reviews ?? null;
     const limit = options.globalSpecialistLimit ?? DEFAULT_GLOBAL_SPECIALISTS;
     if (!Number.isInteger(limit) || limit < 1 || limit > DEFAULT_GLOBAL_SPECIALISTS) {
       throw new Error(`globalSpecialistLimit must be an integer in [1, ${String(DEFAULT_GLOBAL_SPECIALISTS)}]`);
@@ -105,6 +111,16 @@ export class CampaignRegistry {
       .run(spec.id, new Date(this.now()).toISOString(), campaignId);
   }
 
+  /** Persist the share so a restart cannot re-derive a larger allowance. */
+  setChildBudget(taskId: string, budget: ChildRunBudget): void {
+    this.database.db.prepare('UPDATE campaign_tasks SET child_budget=? WHERE task_id=?').run(JSON.stringify(budget), taskId);
+  }
+
+  childBudget(taskId: string): ChildRunBudget | null {
+    const row = this.database.db.prepare('SELECT child_budget FROM campaign_tasks WHERE task_id=?').get(taskId) as { child_budget: string | null } | undefined;
+    return row?.child_budget ? JSON.parse(row.child_budget) as ChildRunBudget : null;
+  }
+
   spec(taskId: string): TaskSpec {
     const row = this.database.db.prepare('SELECT spec FROM campaign_tasks WHERE task_id=?').get(taskId) as { spec: string } | undefined;
     if (!row) throw new Error(`task ${taskId} has no campaign spec`);
@@ -154,6 +170,13 @@ export class CampaignRegistry {
     if (state !== 'active' && state !== 'planning') return null;
     // While planning, only the coordinator may run; children do not exist yet.
     if (state === 'planning' && membership.role !== 'coordinator') return null;
+
+    // Integration is earned, not scheduled: without a favourable verdict from a
+    // different task, the integrator stays pending and the campaign waits.
+    if (membership.role === 'integrator' && this.reviews) {
+      const check = this.reviews.canIntegrate(membership.campaign_id, taskId);
+      if (!check.allowed) return null;
+    }
 
     const isSpecialist = membership.role !== 'coordinator';
     if (isSpecialist) {
