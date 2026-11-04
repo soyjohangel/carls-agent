@@ -13,7 +13,9 @@ export const endpointSchema = z.object({
   startedAt: z.string(),
   workspace: z.string(),
   stateDir: z.string(),
-  transport: z.enum(['tcp-loopback', 'unix-socket']),
+  // Only TCP loopback is implemented. Advertising 'unix-socket' here would be an
+  // inaccurate contract: a client could accept an endpoint the daemon never writes.
+  transport: z.literal('tcp-loopback'),
   url: z.string(),
   socketPath: z.string().nullable(),
   token: z.string().min(32)

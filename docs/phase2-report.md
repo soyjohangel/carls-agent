@@ -203,7 +203,7 @@ An intermediate version of the probe omitted the `lib`/`lib64` symlinks and wron
 |---|---|---|
 | Daemon owns loop/scheduler/all writes; CLI never writes SQLite | Met | 2.1 suite; CLI has no storage/core import |
 | One instance per workspace; stale lock recovery; live refusal | Met | second daemon exit 3; SIGKILL recovery |
-| Loopback/Unix socket, mandatory token, no open CORS | **Partial** | TCP loopback + token verified; **Unix socket advertised but not implemented** |
+| Loopback/Unix socket, mandatory token, no open CORS | **Partial** | TCP loopback + token verified. **Unix socket is not implemented**; the endpoint schema was narrowed to `tcp-loopback` so it no longer advertises it |
 | Graceful SIGTERM | Met | lock + endpoint released, exit 0 |
 | Versioned migrations + Phase1→Phase2 test | Met | 5 migration tests |
 | WAL/FK/busy_timeout/synchronous per connection; checkpoint policy | Met | storage tests; ADR 0003 |
@@ -276,7 +276,7 @@ What the system **does** guarantee, with evidence:
 - Multi-worker execution above 1 (the cap of 3 is enforced, not exercised).
 
 **Known gaps and risks**
-- `endpointSchema` still advertises `unix-socket` although only `tcp-loopback` is implemented. **This is an inaccurate contract and should be narrowed.**
+- Unix-socket transport is not implemented. The endpoint schema previously advertised it; it was narrowed to `tcp-loopback` during delivery so the contract no longer overstates capability.
 - No TLS and no multi-user auth: the API is loopback plus a local token, suitable for a single operator on one machine.
 - Resource limits are `prlimit`-based, not cgroup-based. Recorded ports are inventoried but reclamation is not verified against the OS.
 - State grows linearly with runs; no retention/compaction policy yet.
