@@ -59,5 +59,20 @@ Five modes exist as editable presets: PLAN (read-only; commands denied), ASK, AC
 
 Six dimensions are accounted per run (turns, tool calls, wall time, reported tokens, processes, disk bytes) in an append-only `budget_ledger` that keeps provider-reported, estimated and measured quantities in separate buckets. **Unknown cost is null, never zero.** Exhaustion pauses the run with a reason; an operator can raise a limit and resume. Limits are enforced per run; per-task limits, model price tables and filesystem disk quotas are not implemented.
 
+## Orchestration (subphase 3.1 slice)
+
+Campaign contracts (`TaskSpec`, `WorkerResult`, `ExecutionEvidence`), the complexity router, campaign admission control, permission intersection and evidence-based result validation are implemented and deterministically tested. Specialists are ordinary scheduler tasks; concurrency caps are counted from persisted leases and survive restart.
+
+**Not yet done:** campaigns are not wired into the daemon run loop and have no CLI surface; there is no end-to-end campaign execution, no automated reviewer/integrator hand-off, and no live-model team. A deterministic test proves the coordination system, **not** the quality of a real model team. 3.2-3.6 are not started.
+
+## Credential handling (recorded exception)
+
+The `gh` OAuth token is stored on disk by `gh` itself (`~/.config/gh/hosts.yml`, mode 0600). An earlier Phase 2 claim that it was "never written to disk" was **incorrect** and is retracted in `docs/phase2-acceptance-addendum.md`. The token was also transmitted to a remote host to unblock a private clone; current rules forbid that. The operator elected to record it as an accepted exception rather than rotate. The remote host is excluded from Phase 3.
+
+The ShareLLM key used for the opt-in annex was pasted into chat by the operator and is therefore exposed in conversation history; it should be rotated. It was never committed, and the temporary 0600 file outside the workspace was destroyed after use.
+
 ## Not implemented (and therefore not claimed)
- PLAN/AUTO/YOLO presets, budget ledger, HTTP/SSE API, attach/detach, triads, skills, memory, MCP, browser automation, computer use, web panel, TUI, multi-user authentication, release workflows.
+
+Triads/specialized-agent execution end to end, skills, memory, research subsystem, MCP, browser automation, computer use, web panel, full TUI, multi-user authentication, TLS, Unix-socket transport, external-effect adapters, organization-managed policy source, approval delegation, per-task budget limits, model price tables, disk quotas, state retention policy, release workflows.
+
+Remote CI remains blocked at the account level (HTTP 422); local gates are not independent CI. Live-provider end-to-end remains unverified.
