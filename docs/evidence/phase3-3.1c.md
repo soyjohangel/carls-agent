@@ -63,7 +63,7 @@ documenta en el prompt de la hija en lugar de dejar que lo descubra fallando.
 | `pnpm typecheck` | **PASS** |
 | `pnpm test` | **195/195 PASS**, 24 archivos, 69 s |
 | `pnpm acceptance:all` | **124/124 PASS, 0 FAIL** — sin regresión |
-| Gate de checkout limpio | Ver `verify-clean-*.log` en este directorio |
+| Gate de checkout limpio sobre `9f4db67` | **PASS**, 89 s (`verify-clean-9f4db67-20261104T203124Z.log`) |
 
 Tests nuevos: **12** (7 de evidencia + 5 de integración de la puerta). Total 195
 frente a 183 en 3.1b. Memoria antes/después de la suite: **1493 → 1366 MiB**; los
