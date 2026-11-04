@@ -1,3 +1,4 @@
+import { BubblewrapBackend } from '@carls/sandbox';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -61,3 +62,12 @@ export function standardScript(messages: Message[], count: number): ProviderTurn
   return assistant(validation.ok ? 'Fixed addition; the real Node test passed in the isolated validation environment.' : 'Validation failed; the fix is not accepted.');
 }
 export const readText = (project: TempProject, path: string): string => readFileSync(join(project.workspace, path), 'utf8');
+
+/**
+ * Real isolation capability of THIS host, verified by constructing a namespace.
+ * Tests that require isolation must skip with this reason rather than pretend.
+ */
+export function sandboxCapability(): { available: boolean; reason: string } {
+  try { const probe = new BubblewrapBackend().probe(); return { available: true, reason: `bubblewrap ${probe.version}` }; }
+  catch (error) { return { available: false, reason: error instanceof Error ? error.message : String(error) }; }
+}

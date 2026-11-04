@@ -27,7 +27,8 @@
     "acceptance:effects": "node scripts/acceptance-effects.mjs",
     "acceptance:modes": "node scripts/acceptance-modes.mjs",
     "acceptance:budgets": "node scripts/acceptance-budgets.mjs",
-    "acceptance:all": "pnpm acceptance:daemon && pnpm acceptance:processes && pnpm acceptance:effects && pnpm acceptance:modes && pnpm acceptance:budgets"
+    "acceptance:all": "pnpm acceptance:daemon && pnpm acceptance:processes && pnpm acceptance:effects && pnpm acceptance:modes && pnpm acceptance:budgets",
+    "soak": "node scripts/soak.mjs"
   },
   "devDependencies": {
     "@carls/contracts": "workspace:*",

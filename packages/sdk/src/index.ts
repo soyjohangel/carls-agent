@@ -69,7 +69,17 @@ export class CarlsClient {
     const profile = resolveProfile(config, options.profile);
     const stateDir = resolve(options.stateDir ?? defaultStateDir(env));
     // State directory may not exist yet. Compare resolved parents before creation.
-    if (config.validation) { const backend = new BubblewrapBackend(); backend.probe(); for (const root of config.validation.runtimeRoots) if (pathIsInside(realpathSync(root), stateDir)) throw new Error('Runtime root contains engine state'); }
+    // Isolation is verified, never assumed. A host that cannot isolate must still
+    // be usable for read-only analysis and for inspecting/approving existing runs,
+    // so opening the client does NOT fail. Validation is refused at execution time
+    // instead: `sandbox.run` re-probes and returns a failure, and no unsandboxed
+    // fallback exists. `doctor` reports the real capability.
+    if (config.validation) {
+      const backend = new BubblewrapBackend();
+      try { backend.probe(); }
+      catch (error) { process.stderr.write(`[carls] validation unavailable: ${error instanceof Error ? error.message : String(error)}\n`); }
+      for (const root of config.validation.runtimeRoots) if (pathIsInside(realpathSync(root), stateDir)) throw new Error('Runtime root contains engine state');
+    }
     let provider = options.provider;
     if (!provider) {
       try { provider = new OpenAIChatProvider(profile, credentialFor(profile, env), undefined, config.limits.providerTimeoutMs); }

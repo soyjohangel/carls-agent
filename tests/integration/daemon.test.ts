@@ -6,8 +6,11 @@ import { join } from 'node:path';
 import { startDaemon, type DaemonHandle } from '../../apps/daemon/src/main.js';
 import { DaemonClient } from '../../apps/daemon/src/client.js';
 import { acquireLock, LockError } from '../../apps/daemon/src/lock.js';
-import { ScriptedProvider, standardScript, tempProject, type TempProject } from '../fixtures/helpers.js';
+import { ScriptedProvider, standardScript, sandboxCapability, tempProject, type TempProject } from '../fixtures/helpers.js';
 import type { CarlsEvent } from '@carls/contracts';
+
+const capability = sandboxCapability();
+if (!capability.available) process.stderr.write(`[daemon isolation test] SKIPPED: ${capability.reason}\n`);
 
 const projects: TempProject[] = [];
 const daemons: DaemonHandle[] = [];
@@ -108,7 +111,7 @@ describe('daemon owns the loop; clients only send commands', () => {
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 
-  test('approval resolved over HTTP resumes the same run without a second patch', async () => {
+  test.skipIf(!capability.available)('approval resolved over HTTP resumes the same run without a second patch', async () => {
     const fixture = project();
     const handle = await daemon(fixture);
     const client = clientOf(handle);

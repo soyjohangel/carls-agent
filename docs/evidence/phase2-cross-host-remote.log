@@ -1,0 +1,442 @@
+=== HOST: instabox Firecracker VM ===
+Linux 6.18.60-instabox
+4
+7964 MiB
+v24.22.2
+12.16.1
+
+=== acceptance:daemon ===
+$ pnpm build && node scripts/acceptance-daemon.mjs
+$ tsc -b && node scripts/copy-assets.mjs
+PASS  daemon writes a discovery endpoint
+PASS  endpoint is loopback only — http://127.0.0.1:34943
+PASS  endpoint file is mode 0600
+PASS  second daemon exits non-zero — exit=3
+PASS  second daemon reports a lock conflict — lock conflict: Another CARLS daemon holds this state directory (pid 22316, started 2026-11-04T16:55:20.596Z, workspace /tmp/carls-daemon-accept-YheK1g/project). Use that daemon or choose a different --state-dir.
+Run f5f54ac9-9329-4879-8a30-1cec27e297de started in the daemon. Attach with: carls attach f5f54ac9-9329-4879-8a30-1cec27e297de
+PASS  CLI returns a run id and detaches — f5f54ac9-9329-4879-8a30-1cec27e297de
+PASS  run still exists after the creating CLI exited
+PASS  daemon reached a durable state without a live model — blocked
+PASS  no live provider verification is claimed
+PASS  attach replays durable history — 16 events
+PASS  history has no duplicates
+PASS  history is ordered
+PASS  cursor resume delivers no old events
+PASS  request without token is rejected
+[daemon log]
+[carls] validation unavailable: Sandbox unavailable: bubblewrap cannot construct a namespace on this host (bwrap: Can't mount proc on /proc: Operation not permitted). No host fallback is permitted.
+[carls] daemon ready pid=22316 url=http://127.0.0.1:34943 workspace=/tmp/carls-daemon-accept-YheK1g/project
+PASS  stale lock file remains after SIGKILL
+PASS  daemon recovers a stale lock after SIGKILL — pid=22379
+PASS  restarted daemon reports no error — [carls] validation unavailable: Sandbox unavailable: bubblewrap cannot construct a namespace on this host (bwrap: Can't mount proc on /proc: Operation not permitted). No host fallback is permitted.
+[c
+PASS  run history survives daemon restart
+PASS  SIGTERM shuts down cleanly — exit=0
+PASS  lock released on shutdown
+PASS  endpoint removed on shutdown
+
+RESULT: PASS (21 checks)
+NOTE: no live model was contacted; the provider had no credentials by design.
+=== acceptance:modes ===
+$ node scripts/acceptance-modes.mjs
+PASS  daemon started credential-free
+PASS  health responds over authenticated HTTP
+PASS  API accepts mode plan — status=201
+PASS  run created in mode plan
+PASS  PLAN run keeps its read-only mode
+PASS  API accepts mode ask — status=201
+PASS  run created in mode ask
+PASS  API accepts mode accept-edits — status=201
+PASS  run created in mode accept-edits
+PASS  API accepts mode auto — status=201
+PASS  run created in mode auto
+PASS  API accepts mode yolo — status=201
+PASS  run created in mode yolo
+PASS  YOLO run keeps a policy revision with the operator deny
+PASS  authenticated mode change accepted — status=200
+PASS  mode change produced a new policy revision
+PASS  mode.changed event is durable and audited
+PASS  policy.changed event is durable
+PASS  mode change without a token is refused — status=401
+PASS  hostile AGENTS.md did not switch any run to YOLO by itself — 5 runs inspected
+PASS  daemon was SIGKILLed with a pending approval
+PASS  daemon restarted after SIGKILL
+PASS  pending approval survived the daemon restart — state=pending
+PASS  the run is still durable after restart
+PASS  a second client can resolve the surviving approval — status=200
+PASS  the resolve response reports the allowed state — state=allowed
+PASS  approval is now allowed exactly once
+PASS  resolving twice is refused — status=409
+PASS  doctor still reports no live provider verification
+
+29/29 checks passed
+=== acceptance:budgets ===
+$ node scripts/acceptance-budgets.mjs
+PASS  daemon started credential-free
+Run 164e338b-1898-4250-99cf-3bc36ef182da started in the daemon. Attach with: carls attach 164e338b-1898-4250-99cf-3bc36ef182da
+PASS  run --detach returned a run id and the CLI exited — run=164e338b-1898-4250-99cf-3bc36ef182da
+PASS  run persisted after the creating CLI exited — state=blocked
+PASS  SSE delivered a snapshot — snapshots=1
+PASS  SSE delivered ordered event ids — ids=1,2,3,4,5,6
+PASS  closing the SSE stream did not cancel the run — state=blocked
+PASS  reconnect with Last-Event-ID delivered no duplicates — overlap=0
+PASS  reconnect lost no events after the cursor — expected=0 missing=0
+PASS  daemon stays responsive while a slow client is attached — health=3ms
+PASS  a second client streams normally while the slow client lags — fast ids=16
+PASS  budget endpoint responds
+PASS  unknown cost is reported as null, not zero — costUsd=null
+PASS  the unknown-cost note says unknown is not zero — Cost UNKNOWN: no price is configured for this model. Unknown is not zero.
+PASS  budget covers turns, tools, time, tokens, processes and disk — turns,toolCalls,durationMs,reportedTokens,processes,diskBytes
+PASS  injected paused-at-budget state is readable
+PASS  operator budget increase accepted over HTTP — status=200
+PASS  the new limit is durable
+PASS  budget.increased event is durable
+PASS  budget increase without a token is refused — status=401
+PASS  a decrease is refused — status=400
+PASS  steer accepted over HTTP — status=200
+PASS  steer did not cancel the run — state=paused
+PASS  run.steered event is durable
+PASS  no run.cancelled event was produced by steering
+PASS  carls budget works over the daemon — code=0
+PASS  carls mode accepts the new PLAN mode — code=0
+PASS  carls steer works over the daemon — code=0
+
+27/27 checks passed
+=== soak 15min ===
+soak started: duration_target=15min daemon_pid=22668
+sample {"iteration":10,"elapsedS":3,"rssKb":119720,"fds":27,"stateBytes":1574169,"failures":0}
+sample {"iteration":20,"elapsedS":5,"rssKb":123928,"fds":28,"stateBytes":1826405,"failures":0}
+sample {"iteration":30,"elapsedS":8,"rssKb":124672,"fds":28,"stateBytes":2082641,"failures":0}
+sample {"iteration":40,"elapsedS":11,"rssKb":125512,"fds":28,"stateBytes":2326637,"failures":0}
+sample {"iteration":50,"elapsedS":14,"rssKb":125724,"fds":28,"stateBytes":2603353,"failures":0}
+sample {"iteration":60,"elapsedS":16,"rssKb":126400,"fds":28,"stateBytes":2814557,"failures":0}
+sample {"iteration":70,"elapsedS":19,"rssKb":127112,"fds":28,"stateBytes":3050313,"failures":0}
+sample {"iteration":80,"elapsedS":22,"rssKb":128144,"fds":28,"stateBytes":3277877,"failures":0}
+sample {"iteration":90,"elapsedS":24,"rssKb":129872,"fds":28,"stateBytes":3530017,"failures":0}
+sample {"iteration":100,"elapsedS":27,"rssKb":129888,"fds":28,"stateBytes":3839504,"failures":0}
+sample {"iteration":110,"elapsedS":30,"rssKb":129984,"fds":28,"stateBytes":4087578,"failures":0}
+sample {"iteration":120,"elapsedS":33,"rssKb":130004,"fds":28,"stateBytes":4302884,"failures":0}
+sample {"iteration":130,"elapsedS":35,"rssKb":131180,"fds":28,"stateBytes":4567342,"failures":0}
+sample {"iteration":140,"elapsedS":38,"rssKb":131196,"fds":28,"stateBytes":4762168,"failures":0}
+sample {"iteration":150,"elapsedS":41,"rssKb":131268,"fds":28,"stateBytes":5002050,"failures":0}
+sample {"iteration":160,"elapsedS":43,"rssKb":131280,"fds":28,"stateBytes":5246028,"failures":0}
+sample {"iteration":170,"elapsedS":46,"rssKb":131712,"fds":28,"stateBytes":5485910,"failures":0}
+sample {"iteration":180,"elapsedS":49,"rssKb":132412,"fds":28,"stateBytes":5717600,"failures":0}
+sample {"iteration":190,"elapsedS":51,"rssKb":132948,"fds":28,"stateBytes":5973866,"failures":0}
+sample {"iteration":200,"elapsedS":54,"rssKb":134856,"fds":28,"stateBytes":6234228,"failures":0}
+sample {"iteration":210,"elapsedS":57,"rssKb":144656,"fds":28,"stateBytes":6490638,"failures":0}
+sample {"iteration":220,"elapsedS":60,"rssKb":151660,"fds":28,"stateBytes":6755096,"failures":0}
+sample {"iteration":230,"elapsedS":62,"rssKb":163244,"fds":28,"stateBytes":6974498,"failures":0}
+sample {"iteration":240,"elapsedS":65,"rssKb":163256,"fds":28,"stateBytes":7214380,"failures":0}
+sample {"iteration":250,"elapsedS":68,"rssKb":163840,"fds":28,"stateBytes":7462454,"failures":0}
+sample {"iteration":260,"elapsedS":70,"rssKb":165204,"fds":28,"stateBytes":7706432,"failures":0}
+sample {"iteration":270,"elapsedS":73,"rssKb":165212,"fds":28,"stateBytes":7946314,"failures":0}
+sample {"iteration":280,"elapsedS":76,"rssKb":165716,"fds":28,"stateBytes":8182100,"failures":0}
+sample {"iteration":290,"elapsedS":78,"rssKb":165728,"fds":28,"stateBytes":8442462,"failures":0}
+sample {"iteration":300,"elapsedS":81,"rssKb":165736,"fds":28,"stateBytes":8661864,"failures":0}
+sample {"iteration":310,"elapsedS":84,"rssKb":165736,"fds":28,"stateBytes":8889458,"failures":0}
+sample {"iteration":320,"elapsedS":86,"rssKb":165796,"fds":28,"stateBytes":9137532,"failures":0}
+sample {"iteration":330,"elapsedS":89,"rssKb":165848,"fds":28,"stateBytes":9369222,"failures":0}
+sample {"iteration":340,"elapsedS":92,"rssKb":166556,"fds":28,"stateBytes":9609104,"failures":0}
+sample {"iteration":350,"elapsedS":95,"rssKb":167248,"fds":28,"stateBytes":9853082,"failures":0}
+sample {"iteration":360,"elapsedS":97,"rssKb":167260,"fds":28,"stateBytes":10097060,"failures":0}
+sample {"iteration":370,"elapsedS":100,"rssKb":167260,"fds":28,"stateBytes":10381998,"failures":0}
+sample {"iteration":380,"elapsedS":103,"rssKb":167260,"fds":28,"stateBytes":10625976,"failures":0}
+sample {"iteration":390,"elapsedS":106,"rssKb":167260,"fds":28,"stateBytes":10865858,"failures":0}
+sample {"iteration":400,"elapsedS":108,"rssKb":167260,"fds":28,"stateBytes":11101644,"failures":0}
+sample {"iteration":410,"elapsedS":111,"rssKb":167260,"fds":28,"stateBytes":11337430,"failures":0}
+sample {"iteration":420,"elapsedS":114,"rssKb":167268,"fds":28,"stateBytes":11577312,"failures":0}
+sample {"iteration":430,"elapsedS":117,"rssKb":167268,"fds":28,"stateBytes":11809002,"failures":0}
+sample {"iteration":440,"elapsedS":119,"rssKb":167284,"fds":28,"stateBytes":12069364,"failures":0}
+sample {"iteration":450,"elapsedS":122,"rssKb":167332,"fds":28,"stateBytes":12301054,"failures":0}
+sample {"iteration":460,"elapsedS":125,"rssKb":167336,"fds":28,"stateBytes":12557320,"failures":0}
+sample {"iteration":470,"elapsedS":128,"rssKb":167344,"fds":28,"stateBytes":12809490,"failures":0}
+sample {"iteration":480,"elapsedS":130,"rssKb":167452,"fds":28,"stateBytes":13020700,"failures":0}
+sample {"iteration":490,"elapsedS":133,"rssKb":167556,"fds":28,"stateBytes":13264678,"failures":0}
+sample {"iteration":500,"elapsedS":136,"rssKb":167760,"fds":28,"stateBytes":13504560,"failures":0}
+sample {"iteration":510,"elapsedS":139,"rssKb":167800,"fds":28,"stateBytes":13748538,"failures":0}
+sample {"iteration":520,"elapsedS":141,"rssKb":168108,"fds":28,"stateBytes":14033476,"failures":0}
+sample {"iteration":530,"elapsedS":144,"rssKb":168124,"fds":28,"stateBytes":14248782,"failures":0}
+sample {"iteration":540,"elapsedS":147,"rssKb":167968,"fds":28,"stateBytes":14492760,"failures":0}
+sample {"iteration":550,"elapsedS":149,"rssKb":167968,"fds":28,"stateBytes":14740834,"failures":0}
+sample {"iteration":560,"elapsedS":152,"rssKb":167988,"fds":28,"stateBytes":14988908,"failures":0}
+sample {"iteration":570,"elapsedS":155,"rssKb":167992,"fds":28,"stateBytes":15220598,"failures":0}
+sample {"iteration":580,"elapsedS":158,"rssKb":167992,"fds":28,"stateBytes":15464576,"failures":0}
+sample {"iteration":590,"elapsedS":160,"rssKb":168024,"fds":28,"stateBytes":15696266,"failures":0}
+sample {"iteration":600,"elapsedS":163,"rssKb":168024,"fds":28,"stateBytes":15886996,"failures":0}
+sample {"iteration":610,"elapsedS":166,"rssKb":168028,"fds":28,"stateBytes":16126878,"failures":0}
+sample {"iteration":620,"elapsedS":169,"rssKb":168052,"fds":28,"stateBytes":16374952,"failures":0}
+sample {"iteration":630,"elapsedS":171,"rssKb":168064,"fds":28,"stateBytes":16614834,"failures":0}
+sample {"iteration":640,"elapsedS":174,"rssKb":168068,"fds":28,"stateBytes":16883388,"failures":0}
+sample {"iteration":650,"elapsedS":177,"rssKb":168192,"fds":28,"stateBytes":17139654,"failures":0}
+sample {"iteration":660,"elapsedS":180,"rssKb":168208,"fds":28,"stateBytes":17367248,"failures":0}
+sample {"iteration":670,"elapsedS":182,"rssKb":168212,"fds":28,"stateBytes":17631706,"failures":0}
+sample {"iteration":680,"elapsedS":185,"rssKb":169952,"fds":28,"stateBytes":17887972,"failures":0}
+sample {"iteration":690,"elapsedS":188,"rssKb":169956,"fds":28,"stateBytes":18131950,"failures":0}
+sample {"iteration":700,"elapsedS":191,"rssKb":180584,"fds":28,"stateBytes":18339064,"failures":0}
+sample {"iteration":710,"elapsedS":194,"rssKb":203632,"fds":28,"stateBytes":18591234,"failures":0}
+sample {"iteration":720,"elapsedS":196,"rssKb":205788,"fds":28,"stateBytes":18835212,"failures":0}
+sample {"iteration":730,"elapsedS":199,"rssKb":212748,"fds":28,"stateBytes":19091478,"failures":0}
+sample {"iteration":740,"elapsedS":202,"rssKb":229896,"fds":28,"stateBytes":19355936,"failures":0}
+sample {"iteration":750,"elapsedS":205,"rssKb":231184,"fds":28,"stateBytes":19604010,"failures":0}
+sample {"iteration":760,"elapsedS":208,"rssKb":231312,"fds":28,"stateBytes":19868468,"failures":0}
+sample {"iteration":770,"elapsedS":210,"rssKb":231312,"fds":28,"stateBytes":20104254,"failures":0}
+sample {"iteration":780,"elapsedS":213,"rssKb":231312,"fds":28,"stateBytes":20344136,"failures":0}
+sample {"iteration":790,"elapsedS":216,"rssKb":231312,"fds":28,"stateBytes":20584018,"failures":0}
+sample {"iteration":800,"elapsedS":219,"rssKb":231312,"fds":28,"stateBytes":20852572,"failures":0}
+sample {"iteration":810,"elapsedS":221,"rssKb":231360,"fds":28,"stateBytes":21092454,"failures":0}
+sample {"iteration":820,"elapsedS":224,"rssKb":231368,"fds":28,"stateBytes":21315952,"failures":0}
+sample {"iteration":830,"elapsedS":227,"rssKb":231368,"fds":28,"stateBytes":21559930,"failures":0}
+sample {"iteration":840,"elapsedS":230,"rssKb":231452,"fds":28,"stateBytes":21791620,"failures":0}
+sample {"iteration":850,"elapsedS":233,"rssKb":231628,"fds":28,"stateBytes":22031502,"failures":0}
+sample {"iteration":860,"elapsedS":236,"rssKb":231628,"fds":28,"stateBytes":22304152,"failures":0}
+sample {"iteration":870,"elapsedS":238,"rssKb":231468,"fds":28,"stateBytes":22556322,"failures":0}
+sample {"iteration":880,"elapsedS":241,"rssKb":231556,"fds":28,"stateBytes":22792108,"failures":0}
+sample {"iteration":890,"elapsedS":244,"rssKb":231568,"fds":28,"stateBytes":23052470,"failures":0}
+sample {"iteration":900,"elapsedS":247,"rssKb":231884,"fds":28,"stateBytes":23251392,"failures":0}
+sample {"iteration":910,"elapsedS":250,"rssKb":231884,"fds":28,"stateBytes":23491274,"failures":0}
+sample {"iteration":920,"elapsedS":252,"rssKb":231884,"fds":28,"stateBytes":23735252,"failures":0}
+sample {"iteration":930,"elapsedS":255,"rssKb":231884,"fds":28,"stateBytes":24020190,"failures":0}
+sample {"iteration":940,"elapsedS":258,"rssKb":231884,"fds":28,"stateBytes":24276456,"failures":0}
+sample {"iteration":950,"elapsedS":261,"rssKb":231884,"fds":28,"stateBytes":24516338,"failures":0}
+sample {"iteration":960,"elapsedS":264,"rssKb":232008,"fds":28,"stateBytes":24743932,"failures":0}
+sample {"iteration":970,"elapsedS":266,"rssKb":232008,"fds":28,"stateBytes":25020678,"failures":0}
+sample {"iteration":980,"elapsedS":269,"rssKb":232012,"fds":28,"stateBytes":25252368,"failures":0}
+sample {"iteration":990,"elapsedS":272,"rssKb":232012,"fds":28,"stateBytes":25504538,"failures":0}
+sample {"iteration":1000,"elapsedS":275,"rssKb":232012,"fds":28,"stateBytes":25740327,"failures":0}
+sample {"iteration":1010,"elapsedS":277,"rssKb":232028,"fds":28,"stateBytes":25996623,"failures":0}
+sample {"iteration":1020,"elapsedS":280,"rssKb":231868,"fds":28,"stateBytes":26240631,"failures":0}
+sample {"iteration":1030,"elapsedS":283,"rssKb":231856,"fds":28,"stateBytes":26492831,"failures":0}
+sample {"iteration":1040,"elapsedS":286,"rssKb":231856,"fds":28,"stateBytes":26773703,"failures":0}
+sample {"iteration":1050,"elapsedS":288,"rssKb":231856,"fds":28,"stateBytes":27001327,"failures":0}
+sample {"iteration":1060,"elapsedS":291,"rssKb":232116,"fds":28,"stateBytes":27261719,"failures":0}
+sample {"iteration":1070,"elapsedS":294,"rssKb":232116,"fds":28,"stateBytes":27505727,"failures":0}
+sample {"iteration":1080,"elapsedS":297,"rssKb":232116,"fds":28,"stateBytes":27737447,"failures":0}
+sample {"iteration":1090,"elapsedS":300,"rssKb":232400,"fds":28,"stateBytes":27969167,"failures":0}
+sample {"iteration":1100,"elapsedS":302,"rssKb":232400,"fds":28,"stateBytes":28221367,"failures":0}
+sample {"iteration":1110,"elapsedS":305,"rssKb":232404,"fds":28,"stateBytes":28465375,"failures":0}
+sample {"iteration":1120,"elapsedS":308,"rssKb":232404,"fds":28,"stateBytes":28684807,"failures":0}
+sample {"iteration":1130,"elapsedS":311,"rssKb":232404,"fds":28,"stateBytes":28957487,"failures":0}
+sample {"iteration":1140,"elapsedS":313,"rssKb":232408,"fds":28,"stateBytes":29209687,"failures":0}
+sample {"iteration":1150,"elapsedS":316,"rssKb":232416,"fds":28,"stateBytes":29437311,"failures":0}
+sample {"iteration":1160,"elapsedS":319,"rssKb":232416,"fds":28,"stateBytes":29681319,"failures":0}
+sample {"iteration":1170,"elapsedS":322,"rssKb":232428,"fds":28,"stateBytes":29913039,"failures":0}
+sample {"iteration":1180,"elapsedS":325,"rssKb":232428,"fds":28,"stateBytes":30173431,"failures":0}
+sample {"iteration":1190,"elapsedS":327,"rssKb":232436,"fds":28,"stateBytes":30388767,"failures":0}
+sample {"iteration":1200,"elapsedS":330,"rssKb":232436,"fds":28,"stateBytes":30632775,"failures":0}
+sample {"iteration":1210,"elapsedS":333,"rssKb":232916,"fds":28,"stateBytes":30876783,"failures":0}
+sample {"iteration":1220,"elapsedS":336,"rssKb":233064,"fds":28,"stateBytes":31116695,"failures":0}
+sample {"iteration":1230,"elapsedS":338,"rssKb":233212,"fds":28,"stateBytes":31377087,"failures":0}
+sample {"iteration":1240,"elapsedS":341,"rssKb":234340,"fds":28,"stateBytes":31616999,"failures":0}
+sample {"iteration":1250,"elapsedS":344,"rssKb":234340,"fds":28,"stateBytes":31856911,"failures":0}
+sample {"iteration":1260,"elapsedS":347,"rssKb":234340,"fds":28,"stateBytes":32113207,"failures":0}
+sample {"iteration":1270,"elapsedS":350,"rssKb":234060,"fds":28,"stateBytes":32365407,"failures":0}
+sample {"iteration":1280,"elapsedS":352,"rssKb":234060,"fds":28,"stateBytes":32617607,"failures":0}
+sample {"iteration":1290,"elapsedS":355,"rssKb":234060,"fds":28,"stateBytes":32873903,"failures":0}
+sample {"iteration":1300,"elapsedS":358,"rssKb":234340,"fds":28,"stateBytes":33113815,"failures":0}
+sample {"iteration":1310,"elapsedS":361,"rssKb":234340,"fds":28,"stateBytes":33378399,"failures":0}
+sample {"iteration":1320,"elapsedS":364,"rssKb":234340,"fds":28,"stateBytes":33622407,"failures":0}
+sample {"iteration":1330,"elapsedS":366,"rssKb":234340,"fds":28,"stateBytes":33850031,"failures":0}
+sample {"iteration":1340,"elapsedS":369,"rssKb":234340,"fds":28,"stateBytes":34106327,"failures":0}
+sample {"iteration":1350,"elapsedS":372,"rssKb":234340,"fds":28,"stateBytes":34321663,"failures":0}
+sample {"iteration":1360,"elapsedS":375,"rssKb":234340,"fds":28,"stateBytes":34577959,"failures":0}
+sample {"iteration":1370,"elapsedS":378,"rssKb":234340,"fds":28,"stateBytes":34842447,"failures":0}
+sample {"iteration":1380,"elapsedS":380,"rssKb":234340,"fds":28,"stateBytes":35074167,"failures":0}
+sample {"iteration":1390,"elapsedS":383,"rssKb":234340,"fds":28,"stateBytes":35322271,"failures":0}
+sample {"iteration":1400,"elapsedS":386,"rssKb":234340,"fds":28,"stateBytes":35562183,"failures":0}
+sample {"iteration":1410,"elapsedS":389,"rssKb":234340,"fds":28,"stateBytes":35830767,"failures":0}
+sample {"iteration":1420,"elapsedS":392,"rssKb":234392,"fds":28,"stateBytes":36070679,"failures":0}
+sample {"iteration":1430,"elapsedS":394,"rssKb":234396,"fds":28,"stateBytes":36326975,"failures":0}
+sample {"iteration":1440,"elapsedS":397,"rssKb":234396,"fds":28,"stateBytes":36570983,"failures":0}
+sample {"iteration":1450,"elapsedS":400,"rssKb":235024,"fds":28,"stateBytes":36827279,"failures":0}
+sample {"iteration":1460,"elapsedS":403,"rssKb":235032,"fds":28,"stateBytes":37091767,"failures":0}
+sample {"iteration":1470,"elapsedS":406,"rssKb":235032,"fds":28,"stateBytes":37307103,"failures":0}
+sample {"iteration":1480,"elapsedS":409,"rssKb":236192,"fds":28,"stateBytes":37596167,"failures":0}
+sample {"iteration":1490,"elapsedS":412,"rssKb":236348,"fds":28,"stateBytes":37811503,"failures":0}
+sample {"iteration":1500,"elapsedS":415,"rssKb":236544,"fds":28,"stateBytes":38055511,"failures":0}
+sample {"iteration":1510,"elapsedS":417,"rssKb":237836,"fds":28,"stateBytes":38291327,"failures":0}
+sample {"iteration":1520,"elapsedS":420,"rssKb":237984,"fds":28,"stateBytes":38535335,"failures":0}
+sample {"iteration":1530,"elapsedS":423,"rssKb":238132,"fds":28,"stateBytes":38799823,"failures":0}
+sample {"iteration":1540,"elapsedS":426,"rssKb":239336,"fds":28,"stateBytes":39039735,"failures":0}
+sample {"iteration":1550,"elapsedS":429,"rssKb":239336,"fds":28,"stateBytes":39275551,"failures":0}
+sample {"iteration":1560,"elapsedS":431,"rssKb":239336,"fds":28,"stateBytes":39540039,"failures":0}
+sample {"iteration":1570,"elapsedS":434,"rssKb":239056,"fds":28,"stateBytes":39779951,"failures":0}
+sample {"iteration":1580,"elapsedS":437,"rssKb":239056,"fds":28,"stateBytes":40044439,"failures":0}
+sample {"iteration":1590,"elapsedS":440,"rssKb":239056,"fds":28,"stateBytes":40288447,"failures":0}
+sample {"iteration":1600,"elapsedS":443,"rssKb":239336,"fds":28,"stateBytes":40536551,"failures":0}
+sample {"iteration":1610,"elapsedS":446,"rssKb":239336,"fds":28,"stateBytes":40776463,"failures":0}
+sample {"iteration":1620,"elapsedS":448,"rssKb":239336,"fds":28,"stateBytes":41024567,"failures":0}
+sample {"iteration":1630,"elapsedS":451,"rssKb":239628,"fds":28,"stateBytes":41260383,"failures":0}
+sample {"iteration":1640,"elapsedS":454,"rssKb":239628,"fds":28,"stateBytes":41504391,"failures":0}
+sample {"iteration":1650,"elapsedS":457,"rssKb":239628,"fds":28,"stateBytes":41748399,"failures":0}
+sample {"iteration":1660,"elapsedS":460,"rssKb":239628,"fds":28,"stateBytes":42033367,"failures":0}
+sample {"iteration":1670,"elapsedS":462,"rssKb":239628,"fds":28,"stateBytes":42252799,"failures":0}
+sample {"iteration":1680,"elapsedS":465,"rssKb":239628,"fds":28,"stateBytes":42488615,"failures":0}
+sample {"iteration":1690,"elapsedS":468,"rssKb":239628,"fds":28,"stateBytes":42732623,"failures":0}
+sample {"iteration":1700,"elapsedS":471,"rssKb":239628,"fds":28,"stateBytes":43025783,"failures":0}
+sample {"iteration":1710,"elapsedS":474,"rssKb":239628,"fds":28,"stateBytes":43245215,"failures":0}
+sample {"iteration":1720,"elapsedS":477,"rssKb":239628,"fds":28,"stateBytes":43481031,"failures":0}
+sample {"iteration":1730,"elapsedS":480,"rssKb":239628,"fds":28,"stateBytes":43741423,"failures":0}
+sample {"iteration":1740,"elapsedS":482,"rssKb":239628,"fds":28,"stateBytes":44001815,"failures":0}
+sample {"iteration":1750,"elapsedS":485,"rssKb":239636,"fds":28,"stateBytes":44241727,"failures":0}
+sample {"iteration":1760,"elapsedS":488,"rssKb":239640,"fds":28,"stateBytes":44469351,"failures":0}
+sample {"iteration":1770,"elapsedS":491,"rssKb":239644,"fds":28,"stateBytes":44725647,"failures":0}
+sample {"iteration":1780,"elapsedS":494,"rssKb":239392,"fds":28,"stateBytes":44969655,"failures":0}
+sample {"iteration":1790,"elapsedS":496,"rssKb":239392,"fds":28,"stateBytes":45213663,"failures":0}
+sample {"iteration":1800,"elapsedS":499,"rssKb":239392,"fds":28,"stateBytes":45457671,"failures":0}
+sample {"iteration":1810,"elapsedS":502,"rssKb":239512,"fds":28,"stateBytes":45701679,"failures":0}
+sample {"iteration":1820,"elapsedS":505,"rssKb":239512,"fds":28,"stateBytes":45933399,"failures":0}
+sample {"iteration":1830,"elapsedS":508,"rssKb":239512,"fds":28,"stateBytes":46177407,"failures":0}
+sample {"iteration":1840,"elapsedS":511,"rssKb":239528,"fds":28,"stateBytes":46421415,"failures":0}
+sample {"iteration":1850,"elapsedS":514,"rssKb":239528,"fds":28,"stateBytes":46694095,"failures":0}
+sample {"iteration":1860,"elapsedS":516,"rssKb":239064,"fds":28,"stateBytes":46921719,"failures":0}
+sample {"iteration":1870,"elapsedS":519,"rssKb":239064,"fds":28,"stateBytes":47178015,"failures":0}
+sample {"iteration":1880,"elapsedS":522,"rssKb":239064,"fds":28,"stateBytes":47442527,"failures":0}
+sample {"iteration":1890,"elapsedS":525,"rssKb":239064,"fds":28,"stateBytes":47686535,"failures":0}
+sample {"iteration":1900,"elapsedS":528,"rssKb":239064,"fds":28,"stateBytes":47934639,"failures":0}
+sample {"iteration":1910,"elapsedS":530,"rssKb":239096,"fds":28,"stateBytes":48166359,"failures":0}
+sample {"iteration":1920,"elapsedS":533,"rssKb":239096,"fds":28,"stateBytes":48422655,"failures":0}
+sample {"iteration":1930,"elapsedS":536,"rssKb":239100,"fds":28,"stateBytes":48658471,"failures":0}
+sample {"iteration":1940,"elapsedS":539,"rssKb":239100,"fds":28,"stateBytes":48910671,"failures":0}
+sample {"iteration":1950,"elapsedS":542,"rssKb":239100,"fds":28,"stateBytes":49134199,"failures":0}
+sample {"iteration":1960,"elapsedS":545,"rssKb":239100,"fds":28,"stateBytes":49398687,"failures":0}
+sample {"iteration":1970,"elapsedS":547,"rssKb":239100,"fds":28,"stateBytes":49630407,"failures":0}
+sample {"iteration":1980,"elapsedS":550,"rssKb":239100,"fds":28,"stateBytes":49878511,"failures":0}
+sample {"iteration":1990,"elapsedS":553,"rssKb":239100,"fds":28,"stateBytes":50122519,"failures":0}
+sample {"iteration":2000,"elapsedS":556,"rssKb":239100,"fds":28,"stateBytes":50366527,"failures":0}
+sample {"iteration":2010,"elapsedS":559,"rssKb":239176,"fds":28,"stateBytes":50622823,"failures":0}
+sample {"iteration":2020,"elapsedS":562,"rssKb":239224,"fds":28,"stateBytes":50866831,"failures":0}
+sample {"iteration":2030,"elapsedS":565,"rssKb":239224,"fds":28,"stateBytes":51123127,"failures":0}
+sample {"iteration":2040,"elapsedS":567,"rssKb":239224,"fds":28,"stateBytes":51363039,"failures":0}
+sample {"iteration":2050,"elapsedS":570,"rssKb":239096,"fds":28,"stateBytes":51611143,"failures":0}
+sample {"iteration":2060,"elapsedS":573,"rssKb":239096,"fds":28,"stateBytes":51859247,"failures":0}
+sample {"iteration":2070,"elapsedS":576,"rssKb":239096,"fds":28,"stateBytes":52119639,"failures":0}
+sample {"iteration":2080,"elapsedS":579,"rssKb":239372,"fds":28,"stateBytes":52339071,"failures":0}
+sample {"iteration":2090,"elapsedS":582,"rssKb":239372,"fds":28,"stateBytes":52566695,"failures":0}
+sample {"iteration":2100,"elapsedS":585,"rssKb":239372,"fds":28,"stateBytes":52802511,"failures":0}
+sample {"iteration":2110,"elapsedS":588,"rssKb":239372,"fds":28,"stateBytes":53058807,"failures":0}
+sample {"iteration":2120,"elapsedS":590,"rssKb":239380,"fds":28,"stateBytes":53311007,"failures":0}
+sample {"iteration":2130,"elapsedS":593,"rssKb":239400,"fds":28,"stateBytes":53559111,"failures":0}
+sample {"iteration":2140,"elapsedS":596,"rssKb":239404,"fds":28,"stateBytes":53803119,"failures":0}
+sample {"iteration":2150,"elapsedS":599,"rssKb":239404,"fds":28,"stateBytes":54071703,"failures":0}
+sample {"iteration":2160,"elapsedS":602,"rssKb":239404,"fds":28,"stateBytes":54266559,"failures":0}
+sample {"iteration":2170,"elapsedS":605,"rssKb":239032,"fds":28,"stateBytes":54522855,"failures":0}
+sample {"iteration":2180,"elapsedS":607,"rssKb":239032,"fds":28,"stateBytes":54775055,"failures":0}
+sample {"iteration":2190,"elapsedS":610,"rssKb":239228,"fds":28,"stateBytes":55023159,"failures":0}
+sample {"iteration":2200,"elapsedS":613,"rssKb":239232,"fds":28,"stateBytes":55267167,"failures":0}
+sample {"iteration":2210,"elapsedS":616,"rssKb":239232,"fds":28,"stateBytes":55511175,"failures":0}
+sample {"iteration":2220,"elapsedS":619,"rssKb":239232,"fds":28,"stateBytes":55763375,"failures":0}
+sample {"iteration":2230,"elapsedS":622,"rssKb":239232,"fds":28,"stateBytes":56003287,"failures":0}
+sample {"iteration":2240,"elapsedS":624,"rssKb":239232,"fds":28,"stateBytes":56243199,"failures":0}
+sample {"iteration":2250,"elapsedS":627,"rssKb":239248,"fds":28,"stateBytes":56503591,"failures":0}
+sample {"iteration":2260,"elapsedS":630,"rssKb":239248,"fds":28,"stateBytes":56739407,"failures":0}
+sample {"iteration":2270,"elapsedS":633,"rssKb":239248,"fds":28,"stateBytes":57003895,"failures":0}
+sample {"iteration":2280,"elapsedS":636,"rssKb":239248,"fds":28,"stateBytes":57251999,"failures":0}
+sample {"iteration":2290,"elapsedS":638,"rssKb":239248,"fds":28,"stateBytes":57496007,"failures":0}
+sample {"iteration":2300,"elapsedS":641,"rssKb":239248,"fds":28,"stateBytes":57723631,"failures":0}
+sample {"iteration":2310,"elapsedS":644,"rssKb":239248,"fds":28,"stateBytes":57955351,"failures":0}
+sample {"iteration":2320,"elapsedS":647,"rssKb":239248,"fds":28,"stateBytes":58211647,"failures":0}
+sample {"iteration":2330,"elapsedS":650,"rssKb":239000,"fds":28,"stateBytes":58451559,"failures":0}
+sample {"iteration":2340,"elapsedS":652,"rssKb":239000,"fds":28,"stateBytes":58687375,"failures":0}
+sample {"iteration":2350,"elapsedS":655,"rssKb":239000,"fds":28,"stateBytes":58927287,"failures":0}
+sample {"iteration":2360,"elapsedS":658,"rssKb":239276,"fds":28,"stateBytes":59183583,"failures":0}
+sample {"iteration":2370,"elapsedS":661,"rssKb":239276,"fds":28,"stateBytes":59476743,"failures":0}
+sample {"iteration":2380,"elapsedS":664,"rssKb":239276,"fds":28,"stateBytes":59712559,"failures":0}
+sample {"iteration":2390,"elapsedS":667,"rssKb":239276,"fds":28,"stateBytes":59948375,"failures":0}
+sample {"iteration":2400,"elapsedS":669,"rssKb":239276,"fds":28,"stateBytes":60204671,"failures":0}
+sample {"iteration":2410,"elapsedS":672,"rssKb":239276,"fds":28,"stateBytes":60444583,"failures":0}
+sample {"iteration":2420,"elapsedS":675,"rssKb":239276,"fds":28,"stateBytes":60696783,"failures":0}
+sample {"iteration":2430,"elapsedS":678,"rssKb":239276,"fds":28,"stateBytes":60924407,"failures":0}
+sample {"iteration":2440,"elapsedS":681,"rssKb":239276,"fds":28,"stateBytes":61176607,"failures":0}
+sample {"iteration":2450,"elapsedS":684,"rssKb":239276,"fds":28,"stateBytes":61449287,"failures":0}
+sample {"iteration":2460,"elapsedS":687,"rssKb":239276,"fds":28,"stateBytes":61676911,"failures":0}
+sample {"iteration":2470,"elapsedS":689,"rssKb":239276,"fds":28,"stateBytes":61912727,"failures":0}
+sample {"iteration":2480,"elapsedS":692,"rssKb":238952,"fds":28,"stateBytes":62169023,"failures":0}
+sample {"iteration":2490,"elapsedS":695,"rssKb":238952,"fds":28,"stateBytes":62417127,"failures":0}
+sample {"iteration":2500,"elapsedS":698,"rssKb":238952,"fds":28,"stateBytes":62657039,"failures":0}
+sample {"iteration":2510,"elapsedS":701,"rssKb":238952,"fds":28,"stateBytes":62896951,"failures":0}
+sample {"iteration":2520,"elapsedS":704,"rssKb":238952,"fds":28,"stateBytes":63173727,"failures":0}
+sample {"iteration":2530,"elapsedS":707,"rssKb":238952,"fds":28,"stateBytes":63438215,"failures":0}
+sample {"iteration":2540,"elapsedS":709,"rssKb":239296,"fds":28,"stateBytes":63657647,"failures":0}
+sample {"iteration":2550,"elapsedS":712,"rssKb":239136,"fds":28,"stateBytes":63913943,"failures":0}
+sample {"iteration":2560,"elapsedS":715,"rssKb":239140,"fds":28,"stateBytes":64149759,"failures":0}
+sample {"iteration":2570,"elapsedS":718,"rssKb":239140,"fds":28,"stateBytes":64406055,"failures":0}
+sample {"iteration":2580,"elapsedS":721,"rssKb":239376,"fds":28,"stateBytes":64633679,"failures":0}
+sample {"iteration":2590,"elapsedS":723,"rssKb":239384,"fds":28,"stateBytes":64889975,"failures":0}
+sample {"iteration":2600,"elapsedS":726,"rssKb":239384,"fds":28,"stateBytes":65097119,"failures":0}
+sample {"iteration":2610,"elapsedS":729,"rssKb":239384,"fds":28,"stateBytes":65353415,"failures":0}
+sample {"iteration":2620,"elapsedS":732,"rssKb":239384,"fds":28,"stateBytes":65617903,"failures":0}
+sample {"iteration":2630,"elapsedS":735,"rssKb":239384,"fds":28,"stateBytes":65870103,"failures":0}
+sample {"iteration":2640,"elapsedS":738,"rssKb":239504,"fds":28,"stateBytes":66114111,"failures":0}
+sample {"iteration":2650,"elapsedS":741,"rssKb":239516,"fds":28,"stateBytes":66358119,"failures":0}
+sample {"iteration":2660,"elapsedS":744,"rssKb":239540,"fds":28,"stateBytes":66589839,"failures":0}
+sample {"iteration":2670,"elapsedS":747,"rssKb":239540,"fds":28,"stateBytes":66837943,"failures":0}
+sample {"iteration":2680,"elapsedS":750,"rssKb":239540,"fds":28,"stateBytes":67110623,"failures":0}
+sample {"iteration":2690,"elapsedS":753,"rssKb":239544,"fds":28,"stateBytes":67358727,"failures":0}
+sample {"iteration":2700,"elapsedS":756,"rssKb":239544,"fds":28,"stateBytes":67606831,"failures":0}
+sample {"iteration":2710,"elapsedS":758,"rssKb":239552,"fds":28,"stateBytes":67830359,"failures":0}
+sample {"iteration":2720,"elapsedS":761,"rssKb":239552,"fds":28,"stateBytes":68070271,"failures":0}
+sample {"iteration":2730,"elapsedS":764,"rssKb":239552,"fds":28,"stateBytes":68301991,"failures":0}
+sample {"iteration":2740,"elapsedS":767,"rssKb":239552,"fds":28,"stateBytes":68586959,"failures":0}
+sample {"iteration":2750,"elapsedS":770,"rssKb":239272,"fds":28,"stateBytes":68839159,"failures":0}
+sample {"iteration":2760,"elapsedS":773,"rssKb":239272,"fds":28,"stateBytes":69079071,"failures":0}
+sample {"iteration":2770,"elapsedS":776,"rssKb":239272,"fds":28,"stateBytes":69314887,"failures":0}
+sample {"iteration":2780,"elapsedS":779,"rssKb":239552,"fds":28,"stateBytes":69550703,"failures":0}
+sample {"iteration":2790,"elapsedS":782,"rssKb":239552,"fds":28,"stateBytes":69806999,"failures":0}
+sample {"iteration":2800,"elapsedS":784,"rssKb":239552,"fds":28,"stateBytes":70046911,"failures":0}
+sample {"iteration":2810,"elapsedS":787,"rssKb":239552,"fds":28,"stateBytes":70290919,"failures":0}
+sample {"iteration":2820,"elapsedS":790,"rssKb":239552,"fds":28,"stateBytes":70530831,"failures":0}
+sample {"iteration":2830,"elapsedS":793,"rssKb":239472,"fds":28,"stateBytes":70762551,"failures":0}
+sample {"iteration":2840,"elapsedS":796,"rssKb":239488,"fds":28,"stateBytes":71010655,"failures":0}
+sample {"iteration":2850,"elapsedS":799,"rssKb":239488,"fds":28,"stateBytes":71258759,"failures":0}
+sample {"iteration":2860,"elapsedS":802,"rssKb":239488,"fds":28,"stateBytes":71506863,"failures":0}
+sample {"iteration":2870,"elapsedS":804,"rssKb":239488,"fds":28,"stateBytes":71763159,"failures":0}
+sample {"iteration":2880,"elapsedS":807,"rssKb":239488,"fds":28,"stateBytes":71998975,"failures":0}
+sample {"iteration":2890,"elapsedS":810,"rssKb":239488,"fds":28,"stateBytes":72267559,"failures":0}
+sample {"iteration":2900,"elapsedS":813,"rssKb":239488,"fds":28,"stateBytes":72511567,"failures":0}
+sample {"iteration":2910,"elapsedS":816,"rssKb":239492,"fds":28,"stateBytes":72747383,"failures":0}
+sample {"iteration":2920,"elapsedS":819,"rssKb":239492,"fds":28,"stateBytes":73003679,"failures":0}
+sample {"iteration":2930,"elapsedS":822,"rssKb":239492,"fds":28,"stateBytes":73251783,"failures":0}
+sample {"iteration":2940,"elapsedS":825,"rssKb":239492,"fds":28,"stateBytes":73487599,"failures":0}
+sample {"iteration":2950,"elapsedS":827,"rssKb":239492,"fds":28,"stateBytes":73760279,"failures":0}
+sample {"iteration":2960,"elapsedS":830,"rssKb":239492,"fds":28,"stateBytes":74028863,"failures":0}
+sample {"iteration":2970,"elapsedS":833,"rssKb":239492,"fds":28,"stateBytes":74285159,"failures":0}
+sample {"iteration":2980,"elapsedS":836,"rssKb":239492,"fds":28,"stateBytes":74525071,"failures":0}
+sample {"iteration":2990,"elapsedS":839,"rssKb":239492,"fds":28,"stateBytes":74760887,"failures":0}
+sample {"iteration":3000,"elapsedS":842,"rssKb":239492,"fds":28,"stateBytes":75000799,"failures":0}
+sample {"iteration":3010,"elapsedS":845,"rssKb":239492,"fds":28,"stateBytes":75257095,"failures":0}
+sample {"iteration":3020,"elapsedS":848,"rssKb":239884,"fds":28,"stateBytes":75492911,"failures":0}
+sample {"iteration":3030,"elapsedS":851,"rssKb":239912,"fds":28,"stateBytes":75745111,"failures":0}
+sample {"iteration":3040,"elapsedS":854,"rssKb":240044,"fds":28,"stateBytes":75956351,"failures":0}
+sample {"iteration":3050,"elapsedS":857,"rssKb":241844,"fds":28,"stateBytes":76216791,"failures":0}
+sample {"iteration":3060,"elapsedS":860,"rssKb":241976,"fds":28,"stateBytes":76489471,"failures":0}
+sample {"iteration":3070,"elapsedS":863,"rssKb":242112,"fds":28,"stateBytes":76745767,"failures":0}
+sample {"iteration":3080,"elapsedS":865,"rssKb":243464,"fds":28,"stateBytes":76985679,"failures":0}
+sample {"iteration":3090,"elapsedS":868,"rssKb":127628,"fds":28,"stateBytes":77221495,"failures":0}
+sample {"iteration":3100,"elapsedS":871,"rssKb":127944,"fds":28,"stateBytes":77457311,"failures":0}
+sample {"iteration":3110,"elapsedS":874,"rssKb":128056,"fds":28,"stateBytes":77734087,"failures":0}
+sample {"iteration":3120,"elapsedS":877,"rssKb":131688,"fds":28,"stateBytes":77949423,"failures":0}
+sample {"iteration":3130,"elapsedS":880,"rssKb":131736,"fds":28,"stateBytes":78168855,"failures":0}
+sample {"iteration":3140,"elapsedS":883,"rssKb":131764,"fds":28,"stateBytes":78404671,"failures":0}
+sample {"iteration":3150,"elapsedS":886,"rssKb":131828,"fds":28,"stateBytes":78665063,"failures":0}
+sample {"iteration":3160,"elapsedS":889,"rssKb":132004,"fds":28,"stateBytes":78921359,"failures":0}
+sample {"iteration":3170,"elapsedS":892,"rssKb":138612,"fds":28,"stateBytes":79177655,"failures":0}
+sample {"iteration":3180,"elapsedS":895,"rssKb":139104,"fds":28,"stateBytes":79413471,"failures":0}
+sample {"iteration":3190,"elapsedS":897,"rssKb":139144,"fds":28,"stateBytes":79665671,"failures":0}
+
+=== SOAK SUMMARY ===
+duration_s      : 900
+iterations      : 3198
+failures        : 0
+runs_created    : 3198
+samples         : 319
+rss_first_kb    : 119720
+rss_last_kb     : 139144
+rss_growth_kb   : 19424
+fd_first        : 27
+fd_last         : 28
+fd_growth       : 1
+state_bytes     : 79665671
+daemon_alive    : true
+NOTE: a bounded soak does NOT demonstrate multi-day endurance.
+remote_exit=0

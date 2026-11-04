@@ -1,0 +1,147 @@
+$ pnpm acceptance:daemon && pnpm acceptance:processes && pnpm acceptance:effects && pnpm acceptance:modes && pnpm acceptance:budgets
+$ pnpm build && node scripts/acceptance-daemon.mjs
+$ tsc -b && node scripts/copy-assets.mjs
+PASS  daemon writes a discovery endpoint
+PASS  endpoint is loopback only — http://127.0.0.1:35407
+PASS  endpoint file is mode 0600
+PASS  second daemon exits non-zero — exit=3
+PASS  second daemon reports a lock conflict — lock conflict: Another CARLS daemon holds this state directory (pid 45439, started 2026-11-04T16:28:34.782Z, workspace /tmp/carls-daemon-accept-Ah6K0b/project). Use that daemon or choose a different --state-dir.
+Run 8e16fb9e-3448-483f-9187-0447b397c3f5 started in the daemon. Attach with: carls attach 8e16fb9e-3448-483f-9187-0447b397c3f5
+PASS  CLI returns a run id and detaches — 8e16fb9e-3448-483f-9187-0447b397c3f5
+PASS  run still exists after the creating CLI exited
+PASS  daemon reached a durable state without a live model — blocked
+PASS  no live provider verification is claimed
+PASS  attach replays durable history — 16 events
+PASS  history has no duplicates
+PASS  history is ordered
+PASS  cursor resume delivers no old events
+PASS  request without token is rejected
+[daemon log]
+[carls] daemon ready pid=45439 url=http://127.0.0.1:35407 workspace=/tmp/carls-daemon-accept-Ah6K0b/project
+PASS  stale lock file remains after SIGKILL
+PASS  daemon recovers a stale lock after SIGKILL — pid=45480
+PASS  restarted daemon reports no error — [carls] daemon ready pid=45480 url=http://127.0.0.1:39143 workspace=/tmp/carls-daemon-accept-Ah6K0b/project
+PASS  run history survives daemon restart
+PASS  SIGTERM shuts down cleanly — exit=0
+PASS  lock released on shutdown
+PASS  endpoint removed on shutdown
+
+RESULT: PASS (21 checks)
+NOTE: no live model was contacted; the provider had no credentials by design.
+$ node scripts/acceptance-processes.mjs
+PASS  process identity is provable on this host — bootId present
+PASS  supervised command is alive — pid=45517
+PASS  process start ticks recorded
+PASS  process registered as running with pgid and boot id
+PASS  grandchild pid was written
+PASS  grandchild is alive before reconciliation — pid=45518
+PASS  crash left the process record active (no false completion)
+PASS  orphan survived the supervising process going away
+PASS  reconciliation processed the orphan — Exited after SIGTERM
+PASS  orphan process exited
+PASS  orphan GRANDCHILD exited (group kill, not single pid) — pid=45518
+PASS  process record marked reaped
+PASS  process.reaped event persisted
+PASS  simulated PID reuse classified as lost — Identity not provable; recorded as lost, no signal sent
+PASS  foreign process was NOT signalled — pid=45519
+PASS  process.lost event persisted
+PASS  cancellation verified the exit rather than assuming it — Exited after SIGTERM
+PASS  cancellation killed the grandchild too — pid=45522
+PASS  cancelled record is killed, not completed
+PASS  refuses to finish while streams are open
+PASS  sandbox availability is reported honestly — bubblewrap available
+PASS  context output bounded by maxOutputBytes — 8192 bytes
+PASS  context flagged as truncated
+PASS  full output spooled to disk — 400000 bytes
+PASS  total volume reported separately from the context slice — 400000 bytes
+PASS  doctor reports supervision support explicitly — linux/verified
+PASS  doctor reports the actual isolation backend — linux-bubblewrap: namespaces, no network, masked credentials, resource limits
+PASS  doctor does not claim a live provider was verified
+
+28/28 checks passed
+$ node scripts/acceptance-effects.mjs
+PASS  engine reached the real validation command — supervised process registered
+PASS  validation executed exactly once before the kill — 1 run(s)
+PASS  started + idempotency key are durable BEFORE the effect completes — 1 started invocation(s)
+PASS  the interrupted invocation is the validation process — class=process
+PASS  idempotency key persisted for the in-flight effect
+PASS  the patch was already confirmed before the kill
+PASS  patch effect is present on disk
+PASS  engine process was SIGKILLed — signal=SIGKILL
+PASS  after the crash the effect is still recorded as started — started
+PASS  a live lease from the dead engine is not stolen immediately
+PASS  the stale claim records the dead pid — pid=45570
+      waiting 30s for the crashed engine's lease to expire
+PASS  interrupted process effect resolved to AMBIGUOUS — ambiguous
+PASS  run ended BLOCKED for review, not silently continued — blocked
+PASS  block reason explains the ambiguity — Process invocation was interrupted after start; it is not re-run automatically
+PASS  validation was NOT executed a second time — 1 -> 1
+PASS  confirmed patch was NOT applied again
+PASS  patch remains confirmed exactly once
+PASS  effect.ambiguous event persisted
+PASS  recovery.reconciled event persisted
+
+19/19 checks passed
+$ node scripts/acceptance-modes.mjs
+PASS  daemon started credential-free
+PASS  health responds over authenticated HTTP
+PASS  API accepts mode plan — status=201
+PASS  run created in mode plan
+PASS  PLAN run keeps its read-only mode
+PASS  API accepts mode ask — status=201
+PASS  run created in mode ask
+PASS  API accepts mode accept-edits — status=201
+PASS  run created in mode accept-edits
+PASS  API accepts mode auto — status=201
+PASS  run created in mode auto
+PASS  API accepts mode yolo — status=201
+PASS  run created in mode yolo
+PASS  YOLO run keeps a policy revision with the operator deny
+PASS  authenticated mode change accepted — status=200
+PASS  mode change produced a new policy revision
+PASS  mode.changed event is durable and audited
+PASS  policy.changed event is durable
+PASS  mode change without a token is refused — status=401
+PASS  hostile AGENTS.md did not switch any run to YOLO by itself — 5 runs inspected
+PASS  daemon was SIGKILLed with a pending approval
+PASS  daemon restarted after SIGKILL
+PASS  pending approval survived the daemon restart — state=pending
+PASS  the run is still durable after restart
+PASS  a second client can resolve the surviving approval — status=200
+PASS  the resolve response reports the allowed state — state=allowed
+PASS  approval is now allowed exactly once
+PASS  resolving twice is refused — status=409
+PASS  doctor still reports no live provider verification
+
+29/29 checks passed
+$ node scripts/acceptance-budgets.mjs
+PASS  daemon started credential-free
+Run ee3a946c-d479-4241-a732-020443183495 started in the daemon. Attach with: carls attach ee3a946c-d479-4241-a732-020443183495
+PASS  run --detach returned a run id and the CLI exited — run=ee3a946c-d479-4241-a732-020443183495
+PASS  run persisted after the creating CLI exited — state=blocked
+PASS  SSE delivered a snapshot — snapshots=1
+PASS  SSE delivered ordered event ids — ids=1,2,3,4,5,6
+PASS  closing the SSE stream did not cancel the run — state=blocked
+PASS  reconnect with Last-Event-ID delivered no duplicates — overlap=0
+PASS  reconnect lost no events after the cursor — expected=0 missing=0
+PASS  daemon stays responsive while a slow client is attached — health=6ms
+PASS  a second client streams normally while the slow client lags — fast ids=16
+PASS  budget endpoint responds
+PASS  unknown cost is reported as null, not zero — costUsd=null
+PASS  the unknown-cost note says unknown is not zero — Cost UNKNOWN: no price is configured for this model. Unknown is not zero.
+PASS  budget covers turns, tools, time, tokens, processes and disk — turns,toolCalls,durationMs,reportedTokens,processes,diskBytes
+PASS  injected paused-at-budget state is readable
+PASS  operator budget increase accepted over HTTP — status=200
+PASS  the new limit is durable
+PASS  budget.increased event is durable
+PASS  budget increase without a token is refused — status=401
+PASS  a decrease is refused — status=400
+PASS  steer accepted over HTTP — status=200
+PASS  steer did not cancel the run — state=paused
+PASS  run.steered event is durable
+PASS  no run.cancelled event was produced by steering
+PASS  carls budget works over the daemon — code=0
+PASS  carls mode accepts the new PLAN mode — code=0
+PASS  carls steer works over the daemon — code=0
+
+27/27 checks passed
