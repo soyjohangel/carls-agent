@@ -15,7 +15,7 @@ These instructions apply to work on this repository. They are project guidance, 
 - Tests: `pnpm test`
 - Build: `pnpm build`
 - Smoke/demo: `pnpm smoke` / `pnpm demo`
-- Full local gate: `pnpm verify`
+- Full local gate: `pnpm verify` (builds first; each gate also builds its own project references so it works on a fresh checkout)
 - CLI: `node apps/cli/dist/main.js --help`
 
 ## Engineering rules

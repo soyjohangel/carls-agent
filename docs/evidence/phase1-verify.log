@@ -1,31 +1,32 @@
-$ pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm smoke
-$ eslint . --max-warnings=0
+$ pnpm build && pnpm lint && pnpm typecheck && pnpm test && pnpm smoke
+$ tsc -b && node scripts/copy-assets.mjs
+$ tsc -b && eslint . --max-warnings=0
 $ tsc -b --pretty false && tsc -p tsconfig.test.json --pretty false
-$ vitest run
+$ tsc -b && vitest run
 
 [1m[46m RUN [49m[22m [36mv4.1.0 [39m[90m/home/user/carls-agent[39m
 
- [32m✓[39m tests/recovery/recovery.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 1047[2mms[22m[39m
-   [33m[2m✓[22m[39m cancellation during provider streaming is durable and terminal [33m 353[2mms[22m[39m
-   [33m[2m✓[22m[39m second engine cannot claim an active run [33m 359[2mms[22m[39m
- [32m✓[39m tests/integration/vertical.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 1037[2mms[22m[39m
-     [33m[2m✓[22m[39m ASK persists approval, applies real patch, runs real test, resumes same run without replay [33m 457[2mms[22m[39m
- [32m✓[39m tests/security/sandbox.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 641[2mms[22m[39m
-   [33m[2m✓[22m[39m real sandbox enforces wall-time timeout and kills the process tree [33m 408[2mms[22m[39m
- [32m✓[39m tests/unit/storage.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 164[2mms[22m[39m
- [32m✓[39m tests/integration/streaming.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 60[2mms[22m[39m
- [32m✓[39m tests/unit/sse.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 19[2mms[22m[39m
- [32m✓[39m tests/security/filesystem.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 18[2mms[22m[39m
- [32m✓[39m tests/unit/policy.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m tests/recovery/recovery.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 1103[2mms[22m[39m
+   [33m[2m✓[22m[39m cancellation during provider streaming is durable and terminal [33m 357[2mms[22m[39m
+   [33m[2m✓[22m[39m second engine cannot claim an active run [33m 357[2mms[22m[39m
+ [32m✓[39m tests/integration/vertical.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 1087[2mms[22m[39m
+     [33m[2m✓[22m[39m ASK persists approval, applies real patch, runs real test, resumes same run without replay [33m 507[2mms[22m[39m
+ [32m✓[39m tests/security/sandbox.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 644[2mms[22m[39m
+   [33m[2m✓[22m[39m real sandbox enforces wall-time timeout and kills the process tree [33m 407[2mms[22m[39m
+ [32m✓[39m tests/unit/storage.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 158[2mms[22m[39m
+ [32m✓[39m tests/integration/streaming.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 72[2mms[22m[39m
+ [32m✓[39m tests/unit/sse.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 22[2mms[22m[39m
+ [32m✓[39m tests/security/filesystem.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m tests/unit/policy.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 9[2mms[22m[39m
  [32m✓[39m tests/unit/terminal.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 3[2mms[22m[39m
 
 [2m Test Files [22m [1m[32m9 passed[39m[22m[90m (9)[39m
 [2m      Tests [22m [1m[32m38 passed[39m[22m[90m (38)[39m
-[2m   Start at [22m 00:21:42
-[2m   Duration [22m 5.03s[2m (transform 221ms, setup 0ms, import 1.07s, tests 3.00s, environment 1ms)[22m
+[2m   Start at [22m 00:23:37
+[2m   Duration [22m 5.23s[2m (transform 239ms, setup 0ms, import 1.13s, tests 3.12s, environment 1ms)[22m
 
+$ pnpm build && node scripts/smoke.mjs
 $ tsc -b && node scripts/copy-assets.mjs
-$ node scripts/smoke.mjs
 dark.text: 15.81:1
 dark.muted: 8.20:1
 dark.accent: 9.51:1
@@ -45,20 +46,20 @@ Validated CARLS / precision instrument; JSON Schema generated from the same Zod 
   "kind": "deterministic-demo",
   "liveProviderVerified": false,
   "provider": "scripted-test-double",
-  "runId": "e19bb46d-f9ba-48a3-8c42-da909790fe2c",
+  "runId": "339c7b22-5b7f-46ff-9710-5c63dd1d13a7",
   "state": "completed",
   "model": "DEMO-SCRIPTED-NOT-LIVE",
   "costUsd": null,
   "approvals": [
     {
-      "id": "e961aec6-1bef-4a17-a60c-28804b0cca65",
+      "id": "5e90b26e-adf6-464a-ac69-bd17695a675b",
       "action": "fs.patch",
       "state": "allowed",
       "scope": "run",
       "actorId": "demo-operator"
     },
     {
-      "id": "3be182f5-bbc5-4b99-8106-33445409d5b2",
+      "id": "91366005-9b41-4b3b-af49-7c5c38cde743",
       "action": "validation.run",
       "state": "allowed",
       "scope": "run",
@@ -95,7 +96,7 @@ Validated CARLS / precision instrument; JSON Schema generated from the same Zod 
   "patchStarts": 1,
   "validationExitCode": 0,
   "checkpoint": {
-    "id": "f110d6ac-eeb6-45e9-872b-0582d973939f",
+    "id": "51143846-fd65-417f-8d08-39618d17a042",
     "sequence": 16,
     "nextAction": "done"
   },

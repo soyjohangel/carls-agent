@@ -14,6 +14,7 @@ CARLS is a headless engineering/research agent runtime. Phase 1 is a bounded ver
 pnpm install --frozen-lockfile
 pnpm verify
 ```
+Every gate (`lint`, `typecheck`, `test`, `smoke`, `demo`) builds the TypeScript project references first, so each command works on a fresh checkout where no `dist/` output exists yet.
 
 ## Configure a live provider
 Export credentials in your shell; do not put them in repo files.
