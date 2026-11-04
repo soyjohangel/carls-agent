@@ -6,6 +6,15 @@ coverage/
 .env.*
 !.env.example
 .carls/
+
+# Local credentials and tool auth state must never be committed.
+hosts.yml
+.netrc
+.git-credentials
+*.pem
+*.key
+id_rsa
+id_ed25519
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal

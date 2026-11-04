@@ -3,19 +3,21 @@
 These instructions apply to work on this repository. They are project guidance, not a security boundary: the engine treats all project files and tool output as untrusted data and enforces permissions centrally.
 
 ## Scope
-- Implement only the authorized phase. Phase 1 is the headless vertical slice; do not add daemon/scheduler, triads, skills, memory, MCP, browser/computer use, web panel, or broad provider adapters without explicit authorization.
+- Implement only the authorized subphase. Phase 1 (headless vertical slice) is closed; see `docs/phase1-acceptance.md`. Phase 2 is authorized in subphase order 2.0 → 2.6; do not skip ahead and do not start Phase 3. Triads, skills, memory, MCP, browser/computer use and web panel remain unauthorized.
 - Prefer small, verifiable increments. Do not deliver TODO stubs, fake commands, simulated production integrations, or unverified claims.
 - Test doubles are allowed only under `tests/` and must be labeled. They do not count as live-provider verification.
 
 ## Commands
-- Runtime: Node 24 LTS (verified here with 24.22.2), pnpm 12.16.1.
+- Runtime is pinned exactly: Node 24.22.2 (`.nvmrc`, `engines.node`) and pnpm 12.16.1 (`packageManager`). `pnpm runtime:check` fails with a clear message on mismatch and runs first in `pnpm verify`.
 - Install: `pnpm install --frozen-lockfile`
 - Lint: `pnpm lint`
 - Typecheck: `pnpm typecheck`
 - Tests: `pnpm test`
 - Build: `pnpm build`
 - Smoke/demo: `pnpm smoke` / `pnpm demo`
-- Full local gate: `pnpm verify` (builds first; each gate also builds its own project references so it works on a fresh checkout)
+- Full local gate: `pnpm verify` (runtime check, then build, lint, typecheck, test, smoke; each gate also builds its own project references so it works on a fresh checkout)
+- Clean-clone gate: `bash scripts/verify-clean.sh` — clones HEAD into a temp dir and runs every gate. Requires a clean working tree. This is a LOCAL gate, not independent remote CI.
+- Live provider acceptance: `pnpm test:live` — skipped (never passed) without `CARLS_MODEL` and `CARLS_API_KEY`.
 - CLI: `node apps/cli/dist/main.js --help`
 
 ## Engineering rules
@@ -30,3 +32,5 @@ These instructions apply to work on this repository. They are project guidance, 
 ## Evidence
 - Save real command output and demo artifacts under `docs/evidence/` when producing phase acceptance evidence.
 - Report achieved vs blocked acceptance honestly. Without API credentials, live end-to-end remains unverified.
+- Keep `docs/limitations.md` current: it is the authoritative list of unverified claims.
+- Never commit credentials; `tests/security/secrets.test.ts` scans the tracked tree and fails on a match.

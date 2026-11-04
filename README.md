@@ -10,10 +10,22 @@ CARLS is a headless engineering/research agent runtime. Phase 1 is a bounded ver
 - A model available to your account via an OpenAI-compatible Chat Completions endpoint. No model is hardcoded.
 
 ## Install and verify
+Requires the pinned toolchain: Node 24.22.2 (`.nvmrc`) and pnpm 12.16.1 (`packageManager`).
 ```bash
 pnpm install --frozen-lockfile
-pnpm verify
+pnpm verify          # runtime check, build, lint, typecheck, tests, smoke
 ```
+Clean-clone reproducibility gate (requires a clean working tree):
+```bash
+bash scripts/verify-clean.sh
+```
+This clones HEAD into a temporary directory with no `node_modules`, `dist/` or `*.tsbuildinfo`, runs every gate, and fails if the tree ends up dirty. It is a **local** gate and is **not** equivalent to independent remote CI.
+
+Live provider acceptance (real network, real credentials):
+```bash
+CARLS_MODEL=<model-id> CARLS_API_KEY=<credential> pnpm test:live
+```
+Without credentials the live test is reported as **skipped**, never passed.
 Every gate (`lint`, `typecheck`, `test`, `smoke`, `demo`) builds the TypeScript project references first, so each command works on a fresh checkout where no `dist/` output exists yet.
 
 ## Configure a live provider
@@ -73,6 +85,9 @@ The demo uses a **test-only scripted provider** under `tests/integration/demo.mj
 - `packages/sdk`: operator config and headless client.
 - `apps/cli`: headless CLI.
 - `packages/design`: shared palette contract and terminal tokens.
+
+## Status
+Phase 1 is formally closed: see `docs/phase1-acceptance.md` for the criterion-by-criterion table, and `docs/limitations.md` for what remains unverified. Architecture: `docs/architecture.md`. Threat model: `docs/threat-model.md`.
 
 ## Deferred
 Daemon/scheduler, triads/skills/memory, MCP, browser/computer use, full TUI/web panel, broad provider matrix, and release workflows are not implemented in Phase 1.

@@ -1,4 +1,6 @@
-# Phase 1 threat model
+# Threat model
+
+Originally written for Phase 1 (2026-11-03). Extended per subphase; the Phase 2 daemon/API surface is not covered until subphase 2.1 lands.
 
 Date: 2026-11-03. Scope: local headless engine on Linux, one operator, one target workspace, one remote model endpoint.
 

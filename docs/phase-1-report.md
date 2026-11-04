@@ -54,7 +54,7 @@ This reproduced and then closed a real defect: the original gate order ran type-
 `pnpm verify` and `pnpm demo` assert the demo invariants (single patch start, real validation exit 0, both effects approved, final checkpoint `done`, no secret in the event log) without rewriting committed evidence. A smoke guard hashes `docs/evidence/phase1-demo.*` and `phase1-validation.json` before/after the demo and fails if they change, so the verification gate leaves the worktree clean. Refresh artifacts explicitly with `pnpm demo:evidence`.
 
 ## Risks / limitations
-See `docs/security/threat-model.md` and `docs/operations.md`. Not production-ready or audited. Live provider, cost, model compatibility, and remote acceptance remain unknown. No universal exactly-once. Linux only. No daemon/TUI/web/MCP/browser/skills/memory/subagents.
+See `docs/threat-model.md` and `docs/operations.md`. Not production-ready or audited. Live provider, cost, model compatibility, and remote acceptance remain unknown. No universal exactly-once. Linux only. No daemon/TUI/web/MCP/browser/skills/memory/subagents.
 
 ## Next phase boundary
 Do not proceed to daemon/scheduler, triads, skills/memory, MCP/browser/computer use, full TUI/web, or broad providers without explicit authorization and new acceptance criteria.
