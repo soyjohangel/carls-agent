@@ -5,7 +5,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { configSchema, providerProfileSchema, budgetSchema, type CarlsConfig, type CarlsEvent, type Mode, type ProfileName, type ProviderProfile, type Run, type ValidationConfig } from '@carls/contracts';
 import { AgentEngine } from '@carls/core';
 import { createPolicy, sha256, PRESETS, HARD_DENY, SENSITIVE_CONFIG } from '@carls/policy';
-import { OpenAIChatProvider, credentialFor, type ModelProvider } from '@carls/providers';
+import { OpenAIChatProvider, UnconfiguredProvider, credentialFor, type ModelProvider } from '@carls/providers';
 import { BubblewrapBackend, pathIsInside } from '@carls/sandbox';
 import { Database, Repository } from '@carls/storage';
 
@@ -61,7 +61,7 @@ export class CarlsClient {
     this.repository = new Repository(new Database(state));
     this.engine = new AgentEngine(this.repository, { provider, sandbox: new BubblewrapBackend(), secretValues, ...(leaseMs === undefined ? {} : { leaseMs }) });
   }
-  static open(options: { workspace: string; stateDir?: string; configPath?: string; profile?: ProfileName; env?: NodeJS.ProcessEnv; provider?: ModelProvider; leaseMs?: number }): CarlsClient {
+  static open(options: { workspace: string; stateDir?: string; configPath?: string; profile?: ProfileName; env?: NodeJS.ProcessEnv; provider?: ModelProvider; leaseMs?: number; allowUnconfiguredProvider?: boolean }): CarlsClient {
     const workspace = realpathSync(resolve(options.workspace));
     if (workspace === '/' || workspace === homedir()) throw new Error('Select a project directory, not filesystem root or HOME');
     const env = options.env ?? process.env;
@@ -70,7 +70,16 @@ export class CarlsClient {
     const stateDir = resolve(options.stateDir ?? defaultStateDir(env));
     // State directory may not exist yet. Compare resolved parents before creation.
     if (config.validation) { const backend = new BubblewrapBackend(); backend.probe(); for (const root of config.validation.runtimeRoots) if (pathIsInside(realpathSync(root), stateDir)) throw new Error('Runtime root contains engine state'); }
-    const provider = options.provider ?? new OpenAIChatProvider(profile, credentialFor(profile, env), undefined, config.limits.providerTimeoutMs);
+    let provider = options.provider;
+    if (!provider) {
+      try { provider = new OpenAIChatProvider(profile, credentialFor(profile, env), undefined, config.limits.providerTimeoutMs); }
+      catch (error) {
+        // The daemon must start without credentials so status/approvals work.
+        // Any model call then fails with this recorded reason.
+        if (options.allowUnconfiguredProvider !== true) throw error;
+        provider = new UnconfiguredProvider(profile, error instanceof Error ? error.message : String(error));
+      }
+    }
     const key = env[profile.apiKeyEnv] ?? (profile.apiKeyEnv === 'CARLS_API_KEY' ? env.OPENAI_API_KEY : undefined);
     return new CarlsClient(workspace, stateDir, config, profile, provider, key ? [key] : [], options.leaseMs);
   }
@@ -107,6 +116,6 @@ export class CarlsClient {
 }
 export type { CarlsConfig, CarlsEvent, Run, ValidationConfig };
 export { AgentEngine } from '@carls/core';
-export { OpenAIChatProvider, ProviderRegistry, credentialFor } from '@carls/providers';
+export { OpenAIChatProvider, UnconfiguredProvider, ProviderRegistry, credentialFor } from '@carls/providers';
 export { BubblewrapBackend } from '@carls/sandbox';
 export { Database, Repository } from '@carls/storage';

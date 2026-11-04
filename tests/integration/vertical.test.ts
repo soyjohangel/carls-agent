@@ -65,11 +65,16 @@ describe('real filesystem + SQLite + sandbox; scripted provider is TEST ONLY', (
     const args = ['run', 'Fix and test addition', '--workspace', p.workspace, '--state-dir', p.state, '--config', p.config, '--json', '--non-interactive', '--no-color'];
     const code = await main(args, { stdout: s => lines.push(s), stderr: s => errors.push(s) }, { provider });
     expect(code).toBe(2);
-    const events = lines.join('').trim().split('\n').map(line => JSON.parse(line) as { type?: string; result?: { runId: string; state: string } });
+    // Phase 2: with --json every line is one JSON value. Event lines carry a
+    // `type`; the final summary is a versioned envelope with `apiVersion`.
+    const parsed = lines.join('').trim().split('\n').filter(line => line.trim().length > 0).map(line => JSON.parse(line) as { type?: string; apiVersion?: number });
+    const events = parsed.filter(value => value.type !== undefined);
     expect(events.some(e => e.type === 'approval.requested')).toBe(true);
-    const result = events.at(-1)!.result!; expect(result.state).toBe('waiting_approval');
+    const summary = parsed.at(-1) as { apiVersion: number; ok: boolean; data: { runId: string; state: string } };
+    expect(summary.apiVersion).toBe(1); expect(summary.ok).toBe(true);
+    const result = summary.data; expect(result.state).toBe('waiting_approval');
     const output: string[] = [];
-    expect(await main(['status', result.runId, '--state-dir', p.state, '--json'], { stdout: s => output.push(s), stderr: s => errors.push(s) })).toBe(0);
-    expect((JSON.parse(output.join('')) as { id: string }).id).toBe(result.runId);
+    expect(await main(['status', result.runId, '--workspace', p.workspace, '--state-dir', p.state, '--config', p.config, '--json'], { stdout: s => output.push(s), stderr: s => errors.push(s) }, { provider })).toBe(0);
+    expect((JSON.parse(output.join('')) as { data: { id: string } }).data.id).toBe(result.runId);
   });
 });

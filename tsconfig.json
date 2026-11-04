@@ -1,10 +1,38 @@
 {
   "files": [],
   "references": [
-    {"path":"packages/contracts"},{"path":"packages/design"},
-    {"path":"packages/storage"},{"path":"packages/policy"},
-    {"path":"packages/providers"},{"path":"packages/sandbox"},
-    {"path":"packages/tools"},{"path":"packages/core"},
-    {"path":"packages/sdk"},{"path":"apps/cli"}
+    {
+      "path": "packages/contracts"
+    },
+    {
+      "path": "packages/design"
+    },
+    {
+      "path": "packages/storage"
+    },
+    {
+      "path": "packages/policy"
+    },
+    {
+      "path": "packages/providers"
+    },
+    {
+      "path": "packages/sandbox"
+    },
+    {
+      "path": "packages/tools"
+    },
+    {
+      "path": "packages/core"
+    },
+    {
+      "path": "packages/sdk"
+    },
+    {
+      "path": "apps/cli"
+    },
+    {
+      "path": "apps/daemon"
+    }
   ]
 }

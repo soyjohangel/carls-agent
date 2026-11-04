@@ -1,0 +1,111 @@
+import { z } from 'zod';
+import { idSchema, modeSchema, runSchema, approvalSchema, artifactSchema, toolInvocationSchema, eventSchema, checkpointSchema, checkpointManifestSchema } from './index.js';
+
+// Versioned HTTP contract between the daemon and any client. The CLI is a client:
+// it never opens SQLite. Every request and response body is validated here.
+export const API_VERSION = 1;
+export const apiVersionSchema = z.literal(API_VERSION);
+
+const envelope = { apiVersion: apiVersionSchema } as const;
+
+export const errorResponseSchema = z.object({
+  ...envelope,
+  ok: z.literal(false),
+  error: z.object({ code: z.string().max(64), message: z.string().max(2000) }).strict()
+}).strict();
+export type ErrorResponse = z.infer<typeof errorResponseSchema>;
+
+export const ok = <T extends z.ZodTypeAny>(data: T) => z.object({ ...envelope, ok: z.literal(true), data }).strict();
+
+export const healthSchema = ok(z.object({
+  status: z.literal('ok'),
+  pid: z.number().int().positive(),
+  bootId: z.string().nullable(),
+  startedAt: z.string(),
+  uptimeMs: z.number().nonnegative(),
+  workspace: z.string(),
+  stateDir: z.string(),
+  platform: z.string(),
+  node: z.string(),
+  phase: z.literal(2),
+  acceptingWork: z.boolean(),
+  activeRuns: z.number().int().nonnegative(),
+  liveProviderVerified: z.literal(false)
+}).strict());
+export type Health = z.infer<typeof healthSchema>['data'];
+
+export const createRunRequestSchema = z.object({
+  objective: z.string().min(1).max(20_000),
+  mode: modeSchema.default('ask'),
+  profile: z.enum(['fast', 'balanced', 'deep']).optional(),
+  detach: z.boolean().default(true),
+  budget: z.object({
+    maxTurns: z.number().int().min(1).max(40).optional(),
+    maxToolCalls: z.number().int().min(1).max(100).optional(),
+    maxDurationMs: z.number().int().min(1000).max(3_600_000).optional(),
+    maxReportedTokens: z.number().int().min(1).max(2_000_000).optional()
+  }).strict().optional()
+}).strict();
+export type CreateRunRequest = z.infer<typeof createRunRequestSchema>;
+
+export const runResponseSchema = ok(runSchema);
+export const runListSchema = ok(z.object({ runs: z.array(runSchema), activeRunIds: z.array(idSchema) }).strict());
+export const approvalListSchema = ok(z.object({
+  approvals: z.array(approvalSchema.extend({ expired: z.boolean() }).strict())
+}).strict());
+export const invocationListSchema = ok(z.object({ invocations: z.array(toolInvocationSchema) }).strict());
+export const artifactListSchema = ok(z.object({ artifacts: z.array(artifactSchema) }).strict());
+export const checkpointResponseSchema = ok(z.object({
+  checkpoint: checkpointSchema, manifest: checkpointManifestSchema
+}).strict().nullable());
+
+export const resolveApprovalRequestSchema = z.object({
+  decision: z.enum(['allow', 'deny']),
+  scope: z.enum(['once', 'run', 'workspace']).default('once'),
+  actorId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_.:@-]+$/),
+  explanation: z.string().max(2000).nullable().default(null),
+  ttlMinutes: z.number().int().min(1).max(1440).default(15)
+}).strict();
+export type ResolveApprovalRequest = z.infer<typeof resolveApprovalRequestSchema>;
+export const approvalResponseSchema = ok(approvalSchema);
+
+export const controlRequestSchema = z.object({
+  action: z.enum(['pause', 'cancel', 'resume']),
+  actorId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_.:@-]+$/)
+}).strict();
+export type ControlRequest = z.infer<typeof controlRequestSchema>;
+
+export const changeModeRequestSchema = z.object({
+  mode: modeSchema,
+  actorId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_.:@-]+$/),
+  reason: z.string().min(1).max(2000)
+}).strict();
+export type ChangeModeRequest = z.infer<typeof changeModeRequestSchema>;
+
+export const eventsQuerySchema = z.object({
+  after: z.coerce.number().int().nonnegative().default(0),
+  limit: z.coerce.number().int().min(1).max(10_000).default(1000)
+}).strict();
+export const eventsPageSchema = ok(z.object({
+  events: z.array(eventSchema),
+  cursor: z.number().int().nonnegative(),
+  hasMore: z.boolean(),
+  /** True when the requested cursor predates retained history and a snapshot was sent instead. */
+  snapshot: z.boolean()
+}).strict());
+
+export const runIdParamSchema = z.object({ runId: idSchema }).strict();
+export const approvalIdParamSchema = z.object({ approvalId: idSchema }).strict();
+export const artifactIdParamSchema = z.object({ artifactId: idSchema }).strict();
+
+/** SSE frame contract. `id` is the per-run monotonic sequence used for Last-Event-ID. */
+export const sseEventNameSchema = z.enum(['event', 'heartbeat', 'snapshot', 'gone']);
+export interface SseFrame { name: z.infer<typeof sseEventNameSchema>; id?: number; data: unknown }
+
+export const jsonSchemaForApi = (): Record<string, unknown> => ({
+  apiVersion: API_VERSION,
+  createRun: z.toJSONSchema(createRunRequestSchema, { target: 'draft-2020-12', io: 'input' }),
+  resolveApproval: z.toJSONSchema(resolveApprovalRequestSchema, { target: 'draft-2020-12', io: 'input' }),
+  control: z.toJSONSchema(controlRequestSchema, { target: 'draft-2020-12', io: 'input' }),
+  changeMode: z.toJSONSchema(changeModeRequestSchema, { target: 'draft-2020-12', io: 'input' })
+});

@@ -11,13 +11,12 @@
   ],
   "dependencies": {
     "@carls/contracts": "workspace:*",
-    "@carls/core": "workspace:*",
     "@carls/sdk": "workspace:*",
-    "@carls/storage": "workspace:*",
     "@carls/providers": "workspace:*",
     "@carls/sandbox": "workspace:*",
     "@carls/design": "workspace:*",
-    "@carls/tools": "workspace:*"
+    "@carls/tools": "workspace:*",
+    "@carls/daemon": "workspace:*"
   },
   "devDependencies": {
     "zod": "4.6.7"

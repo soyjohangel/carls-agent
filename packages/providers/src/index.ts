@@ -158,3 +158,16 @@ export function credentialFor(profile: ProviderProfile, env: NodeJS.ProcessEnv =
   if (!key) throw new Error(`No credential: set ${profile.apiKeyEnv}${profile.apiKeyEnv === 'CARLS_API_KEY' ? ' or OPENAI_API_KEY' : ''}`);
   return key;
 }
+
+/**
+ * Explicitly unconfigured provider. Used when the operator has not supplied a
+ * credential: control-plane operations still work, and any model call fails
+ * with a clear reason instead of silently pretending to succeed.
+ * This is NOT a test double and never fabricates a model response.
+ */
+export class UnconfiguredProvider implements ModelProvider {
+  readonly id = 'openai-chat-completions';
+  constructor(readonly profile: ProviderProfile, private readonly reason: string) {}
+  stream(): Promise<ProviderTurn> { return Promise.reject(new Error(this.reason)); }
+  listModels(): Promise<string[]> { return Promise.reject(new Error(this.reason)); }
+}

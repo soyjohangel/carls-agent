@@ -19,6 +19,8 @@ These instructions apply to work on this repository. They are project guidance, 
 - Clean-clone gate: `bash scripts/verify-clean.sh` — clones HEAD into a temp dir and runs every gate. Requires a clean working tree. This is a LOCAL gate, not independent remote CI.
 - Live provider acceptance: `pnpm test:live` — skipped (never passed) without `CARLS_MODEL` and `CARLS_API_KEY`.
 - CLI: `node apps/cli/dist/main.js --help`
+- Daemon real-process acceptance: `pnpm acceptance:daemon`
+- The CLI is a client: it must never import `@carls/storage` or `@carls/core`. Only the daemon writes SQLite.
 
 ## Engineering rules
 - TypeScript strict ESM; compile to JS. One engine, no duplicate TS/MJS implementations.

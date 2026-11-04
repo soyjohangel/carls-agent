@@ -2,13 +2,13 @@
 
 Status: reflects the implemented system. Updated at each subphase boundary. Anything described as deferred is **not implemented**.
 
-Last updated: 2026-11-04, subphase 2.0.
+Last updated: 2026-11-04, subphase 2.1.
 
 ## Principle
 
 One engine owns the agent loop and all durable state. Clients send commands and consume events; they never reimplement the loop and never decide permissions. Security policy lives in code and data outside the model's reach, not in prompts.
 
-## Current shape (Phase 1, closed)
+## Shape at Phase 1 closure (superseded by 2.1 below)
 
 ```
 apps/cli ──> packages/sdk ──> packages/core (AgentEngine)
@@ -46,9 +46,31 @@ Details and residual risks: `docs/threat-model.md`.
 
 SQLite in WAL mode with `synchronous=FULL`, versioned transactional migrations, short transactions, and a single logical writer. Large outputs go to disk as content-addressed artifacts referenced by hash from events. No transaction is ever held across a model call, a tool execution or an approval wait.
 
-## What changes in Phase 2
+## Current shape (subphase 2.1)
 
-Subphase 2.1 moves ownership of the loop and of all SQLite writes into a dedicated `apps/daemon` process, exposes a token-authenticated loopback HTTP/SSE API, and turns the CLI into a client. Later subfases add a persistent scheduler with leases and fencing tokens, process supervision with orphan reconciliation, an explicit effect journal, PLAN/AUTO/YOLO presets, and budget accounting. Each lands with its own ADR and tests; none of it is implemented at the time of writing.
+```
+carls CLI ──HTTP/SSE──> apps/daemon (owns loop + all SQLite writes)
+ (no SQLite)                 │  daemon.lock  (pid + start ticks + boot id)
+                             │  daemon.json  (loopback URL + token, 0600)
+                             ▼
+                        DaemonRuntime ──> CarlsClient ──> AgentEngine
+                             │
+                             ▼
+                        packages/storage (WAL, synchronous=FULL)
+```
+
+The CLI has no dependency on `@carls/storage` or `@carls/core`. It discovers the daemon through `daemon.json`, or starts a detached one. Requests and responses are validated by `@carls/contracts/api`; `carls schema api` prints the JSON Schema.
+
+**Ownership.** Exactly one daemon per state directory. The lock is only recovered when the holder is provably dead (PID liveness plus kernel start ticks plus boot id), so a reused PID never causes a steal.
+
+**Durability.** WAL with `synchronous=FULL`; per-connection `foreign_keys` and `busy_timeout`; passive WAL checkpoints every 512 write transactions and a truncating checkpoint at shutdown. Migration `002` is additive and tested against a real Phase 1 database.
+
+**Security surface.** Loopback bind only, mandatory bearer token compared in constant time, `Origin` rejected, discovery file mode 0600 inside a 0700 directory. Closing a stream detaches; it never cancels.
+
+**No credentials.** The daemon still starts and serves control commands. Model calls then fail through an explicit `UnconfiguredProvider`; nothing is fabricated and `liveProviderVerified` stays false.
+
+## Still deferred after 2.1
+Scheduler, lease fencing, retry classification, loop detection, process supervision and orphan reconciliation, effect-journal recovery states, PLAN/AUTO/YOLO presets, budget ledger enforcement, attach/detach budget warnings, triads, skills, memory, MCP, browser, computer use, web panel. The schema reserves space for several of these; no behaviour is claimed.
 
 ## Related documents
 

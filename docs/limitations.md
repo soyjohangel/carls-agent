@@ -2,7 +2,7 @@
 
 This file is the authoritative list of what CARLS does **not** demonstrate. It is updated at every subphase boundary. Anything absent from the evidence in `docs/evidence/` must be treated as unverified.
 
-Last updated: 2026-11-04, subphase 2.0 (Phase 1 formal closure).
+Last updated: 2026-11-04, subphase 2.1 (daemon and storage).
 
 ## Not verified
 
@@ -34,15 +34,17 @@ This is not a security audit and not a production guarantee. Out of scope: kerne
 
 ## Functional limits at Phase 1 closure
 
-- **Foreground only.** Closing the CLI ends the run. There is no daemon, no attach/detach and no scheduler.
+- **Daemon exists; scheduler does not.** As of 2.1 a run outlives its CLI and survives a daemon restart (verified with real processes and SIGKILL). There is still no task queue, no lease fencing, no retry policy and no fairness across runs. Only one run executes per explicit command.
 - **Effect guarantees.** Confirmed tools are not replayed, and patch recovery compares before/after hashes. There is no universal exactly-once guarantee. An interrupted validation command is recorded as `unknown` and blocks for human review.
-- **Concurrency.** One logical writer; a second engine cannot claim an active run. `prlimit --nproc` is enforced per UID, not per sandbox.
+- **Concurrency.** One daemon per state directory is the only writer; a second daemon fails cleanly and a second engine cannot claim an active run. `prlimit --nproc` is enforced per UID, not per sandbox.
+- **Daemon authentication.** Single-operator bearer token on loopback. No TLS, no multi-user identity, no per-user authorization. Any process running as the same user can read the discovery token.
+- **Process supervision.** Long-running tools are still not registered in the `processes` table, and orphan reconciliation after a daemon crash is not implemented. A tool killed with the daemon may leave children running until 2.3 lands.
 - **Context.** Bounded turns and messages; no automatic compaction. Long sessions can exhaust the model context.
 - **Cost.** Unknown, and reported as unknown. No price catalog is configured, so cost is never shown as zero.
 - **Provider surface.** One OpenAI-compatible Chat-Completions adapter. The Responses API and other providers are not implemented.
 - **Network filtering.** The provider URL filter uses a coarse special-range check, not a full egress policy.
 - **Filesystem races.** Patch application is hash-preconditioned and atomic, but a non-cooperating writer can still race between check and rename. Files outside Git in a non-Git workspace are not all fingerprinted.
-- **Storage.** No migration checksums and no audit triggers yet. WAL checkpoint policy is not yet explicit.
+- **Storage.** Migrations now record checksums and the WAL checkpoint policy is explicit and tested. There are still no audit triggers, and the database must live on a local filesystem (a non-WAL journal mode is refused).
 
 ## Not implemented (and therefore not claimed)
-Daemon, scheduler, leases/fencing, retry classification, loop detection, process supervision and orphan reconciliation, PLAN/AUTO/YOLO presets, budget ledger, HTTP/SSE API, attach/detach, triads, skills, memory, MCP, browser automation, computer use, web panel, TUI, multi-user authentication, release workflows.
+Scheduler, leases/fencing, retry classification, loop detection, process supervision and orphan reconciliation, PLAN/AUTO/YOLO presets, budget ledger, HTTP/SSE API, attach/detach, triads, skills, memory, MCP, browser automation, computer use, web panel, TUI, multi-user authentication, release workflows.
