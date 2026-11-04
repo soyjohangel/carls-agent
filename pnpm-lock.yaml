@@ -178,6 +178,9 @@ importers:
       '@carls/design':
         specifier: workspace:*
         version: link:packages/design
+      '@carls/orchestration':
+        specifier: workspace:*
+        version: link:packages/orchestration
       '@carls/policy':
         specifier: workspace:*
         version: link:packages/policy
@@ -320,6 +323,24 @@ importers:
       '@carls/contracts':
         specifier: workspace:*
         version: link:../contracts
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+  packages/orchestration:
+    dependencies:
+      '@carls/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@carls/policy':
+        specifier: workspace:*
+        version: link:../policy
+      '@carls/scheduler':
+        specifier: workspace:*
+        version: link:../scheduler
+      '@carls/storage':
+        specifier: workspace:*
+        version: link:../storage
       zod:
         specifier: 4.6.7
         version: 4.6.7

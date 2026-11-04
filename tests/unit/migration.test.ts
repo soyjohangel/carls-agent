@@ -8,7 +8,7 @@ import { Database } from '@carls/storage';
 
 const migrationsDir = fileURLToPath(new URL('../../packages/storage/migrations/', import.meta.url));
 
-describe('Phase 1 -> Phase 2 migration', () => {
+describe('Phase 1 -> Phase 3 migration', () => {
   test('a Phase 1 database migrates in place and keeps its rows readable', () => {
     const dir = mkdtempSync(join(tmpdir(), 'carls-migrate-'));
     try {
@@ -26,11 +26,11 @@ describe('Phase 1 -> Phase 2 migration', () => {
       raw.prepare('INSERT INTO invocations(id,run_id,call_id,data) VALUES (?,?,?,?)').run('inv_legacy', 'run_legacy', 'call_legacy', JSON.stringify({ id: 'inv_legacy' }));
       raw.close();
 
-      // Opening through Database applies 002 exactly once.
+      // Opening through Database applies every later migration exactly once.
       const migrated = new Database(dir);
       try {
         const versions = (migrated.db.prepare('SELECT version FROM migrations ORDER BY version').all() as { version: string }[]).map(row => row.version);
-        expect(versions).toEqual(['001_phase1.sql', '002_phase2_daemon.sql']);
+        expect(versions).toEqual(['001_phase1.sql', '002_phase2_daemon.sql', '003_phase3_orchestration.sql']);
         expect((migrated.db.prepare('SELECT root FROM workspaces WHERE id=?').get('ws_legacy') as { root: string }).root).toBe('/tmp/legacy');
         expect((migrated.db.prepare('SELECT state FROM runs WHERE id=?').get('run_legacy') as { state: string }).state).toBe('completed');
         // New scheduling columns exist with conservative defaults on legacy rows.
@@ -38,7 +38,7 @@ describe('Phase 1 -> Phase 2 migration', () => {
         expect(task).toEqual({ state: 'pending', attempts: 0, max_attempts: 3 });
         const invocation = migrated.db.prepare('SELECT effect_state, effect_class FROM invocations WHERE id=?').get('inv_legacy') as { effect_state: string; effect_class: string };
         expect(invocation).toEqual({ effect_state: 'proposed', effect_class: 'read' });
-        for (const table of ['leases', 'processes', 'budget_ledger', 'task_dependencies', 'daemon_meta']) {
+        for (const table of ['leases', 'processes', 'budget_ledger', 'task_dependencies', 'daemon_meta', 'campaigns', 'campaign_tasks']) {
           expect(migrated.db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()).toEqual({ n: 0 });
         }
       } finally { migrated.close(); }
@@ -46,7 +46,7 @@ describe('Phase 1 -> Phase 2 migration', () => {
       // Reopening must be idempotent, not re-apply migrations.
       const reopened = new Database(dir);
       try {
-        expect((reopened.db.prepare('SELECT COUNT(*) AS n FROM migrations').get() as { n: number }).n).toBe(2);
+        expect((reopened.db.prepare('SELECT COUNT(*) AS n FROM migrations').get() as { n: number }).n).toBe(3);
         expect((reopened.db.prepare('SELECT COUNT(*) AS n FROM runs').get() as { n: number }).n).toBe(1);
       } finally { reopened.close(); }
     } finally { rmSync(dir, { recursive: true, force: true }); }

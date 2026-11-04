@@ -50,6 +50,7 @@
     "vitest": "4.1.0",
     "zod": "4.6.7",
     "@carls/daemon": "workspace:*",
-    "@carls/scheduler": "workspace:*"
+    "@carls/scheduler": "workspace:*",
+    "@carls/orchestration": "workspace:*"
   }
 }

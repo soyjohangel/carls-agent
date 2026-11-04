@@ -26,6 +26,9 @@
       "path": "packages/tools"
     },
     {
+      "path": "packages/orchestration"
+    },
+    {
       "path": "packages/core"
     },
     {
