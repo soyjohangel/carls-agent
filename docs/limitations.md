@@ -2,7 +2,7 @@
 
 This file is the authoritative list of what CARLS does **not** demonstrate. It is updated at every subphase boundary. Anything absent from the evidence in `docs/evidence/` must be treated as unverified.
 
-Last updated: 2026-11-04, subphase 2.3 (process supervision).
+Last updated: 2026-11-04, subphase 2.4 (effect journal and recovery).
 
 ## Not verified
 
@@ -46,6 +46,10 @@ This is not a security audit and not a production guarantee. Out of scope: kerne
 - **Network filtering.** The provider URL filter uses a coarse special-range check, not a full egress policy.
 - **Filesystem races.** Patch application is hash-preconditioned and atomic, but a non-cooperating writer can still race between check and rename. Files outside Git in a non-Git workspace are not all fingerprinted.
 - **Storage.** Migrations now record checksums and the WAL checkpoint policy is explicit and tested. There are still no audit triggers, and the database must live on a local filesystem (a non-WAL journal mode is refused).
+
+## Recovery guarantees (subphase 2.4)
+
+CARLS does **not** claim exactly-once execution. It guarantees that a confirmed effect is never executed twice within a run, and that an effect whose outcome cannot be proven becomes `ambiguous` and is never retried automatically. Recovery rules: reads are safe to retry; patches are resolved by pre/post hash comparison only; interrupted processes are never re-run; external effects always block. Git rollback is not external undo. Recovery requires the crashed engine's lease to expire; it is never stolen.
 
 ## Not implemented (and therefore not claimed)
  PLAN/AUTO/YOLO presets, budget ledger, HTTP/SSE API, attach/detach, triads, skills, memory, MCP, browser automation, computer use, web panel, TUI, multi-user authentication, release workflows.

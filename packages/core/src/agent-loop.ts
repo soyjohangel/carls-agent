@@ -9,6 +9,7 @@ import { applyPatch, fingerprintPaths, listScoped, preparePatch, ProcessSupervis
 import { BubblewrapBackend, validationDigest } from '@carls/sandbox';
 import { ProviderHttpError, type ModelProvider, type ProviderTurn } from '@carls/providers';
 import { LoopDetector, backoffDelay, classifyFailure, describeVerdict } from '@carls/scheduler';
+import { EffectJournal, effectClassFor, type EffectClass } from './effect-journal.js';
 import { z } from 'zod';
 
 export interface EngineOptions { secretValues?: string[]; provider?: ModelProvider; sandbox?: BubblewrapBackend; leaseMs?: number; now?: () => number; maxProviderAttempts?: number; loopRepeatLimit?: number; noProgressMs?: number; sleep?: (ms: number, signal: AbortSignal) => Promise<void> }
@@ -19,9 +20,11 @@ export class AgentEngine {
   private active = new Map<string, AbortController>();
   private loopDetectors = new Map<string, LoopDetector>();
   private readonly processes: ProcessSupervisor;
+  private readonly effects: EffectJournal;
   constructor(readonly repository: Repository, readonly options: EngineOptions) {
     this.sandbox = options.sandbox ?? new BubblewrapBackend();
     this.processes = new ProcessSupervisor(repository);
+    this.effects = new EffectJournal(repository);
     this.leaseMs = options.leaseMs ?? 30_000;
     if (this.leaseMs < 1000 || this.leaseMs > 60_000) throw new Error('Invalid engine lease');
   }
@@ -261,12 +264,23 @@ export class AgentEngine {
         return 'stop';
       }
       if (run.budget.usedToolCalls >= run.budget.maxToolCalls) { this.block(runId, 'Tool-call budget exhausted', claim, 'review'); return 'stop'; }
+      // A confirmed effect is NEVER executed twice, even if the model proposes
+      // the identical call again under a new call id.
+      if (this.effects.alreadyConfirmed(runId, invocation.name, invocation.argumentDigest, invocation.id)) {
+        const reason = 'This exact effect is already confirmed; refusing to execute it again';
+        this.repository.saveInvocation({ ...invocation, state: 'denied', result: { ok: false, summary: reason, data: { recovery: 'already-confirmed', replay: false }, artifactIds: [], truncated: false, durationMs: 0 }, finishedAt: this.now() });
+        this.emit(runId, { type: 'effect.skipped', payload: { invocationId: invocation.id, reason } });
+        this.recordToolResult(runId, this.repository.invocation(invocation.id));
+        continue;
+      }
       this.repository.database.transaction(() => {
         this.repository.assertClaim(runId, claim);
         const current = this.repository.run(runId);
         this.repository.saveRun({ ...current, budget: { ...current.budget, usedToolCalls: current.budget.usedToolCalls + 1 } });
         const started = { ...invocation, state: 'started' as const };
         this.repository.saveInvocation(started);
+        // Journal `started` + idempotency key BEFORE the effect can happen.
+        this.effects.begin(started);
         this.emit(runId, { type: 'tool.started', payload: { invocationId: started.id, name: started.name, pid: null } });
         this.emit(runId, { type: 'budget.updated', payload: { budget: this.repository.run(runId).budget } });
       });
@@ -278,6 +292,7 @@ export class AgentEngine {
         this.repository.assertClaim(runId, claim);
         const updated: ToolInvocation = { ...this.repository.invocation(startedInvocation.id), state: result.ok ? 'completed' : 'failed', result, finishedAt: this.now() };
         this.repository.saveInvocation(updated);
+        this.effects.mark(updated.id, result.ok ? 'confirmed' : 'failed');
         this.emit(runId, { type: result.ok ? 'tool.completed' : 'tool.failed', payload: { invocationId: updated.id, result } });
         this.recordToolResult(runId, updated);
         this.checkpoint(runId, this.nextAction(runId), 'Tool outcome and matching provider result committed atomically');
@@ -426,20 +441,23 @@ export class AgentEngine {
     const run = this.repository.run(runId); const root = this.repository.workspaceRoot(run.workspaceId);
     for (const invocation of this.repository.invocations(runId)) {
       if (invocation.state !== 'started') continue;
-      let outcome: ToolInvocation['state'] = 'unknown';
-      let result: ToolResult = { ok: false, summary: 'Worker stopped after tool start; effect outcome is ambiguous', data: { recovery: 'operator-review-required', replay: false }, artifactIds: [], truncated: false, durationMs: 0 };
-      if (invocation.name === 'fs.patch' && invocation.effects) {
-        try {
-          const file = readScoped(root, invocation.effects.path);
-          if (file.hash === invocation.effects.afterHash) { outcome = 'completed'; result = { ...result, ok: true, summary: 'Patch effect verified by postcondition hash after recovery; not replayed', data: { recovery: 'hash-verified', replay: false, afterHash: file.hash }, artifactIds: [invocation.effects.diffArtifactId] }; }
-          else if (file.hash === invocation.effects.beforeHash) { outcome = 'failed'; result = { ...result, summary: 'Patch was not applied; original hash verified. Not retried automatically', data: { recovery: 'original-hash-verified', replay: false } }; }
-        } catch { /* Unknown effects require review. */ }
-      } else if (invocation.name !== 'validation.run') { outcome = 'failed'; result = { ...result, summary: 'Read-only invocation interrupted; no write effects', data: { recovery: 'read-only', replay: false } }; }
+      // Resolve by EVIDENCE ONLY. Nothing is replayed here.
+      const decision = this.effects.resolveInterrupted(invocation, path => {
+        try { return readScoped(root, path).hash; } catch { return null; }
+      });
+      const effectClass: EffectClass = effectClassFor(invocation.name);
+      let outcome: ToolInvocation['state'];
+      let result: ToolResult = { ok: false, summary: decision.reason, data: { recovery: decision.action, replay: false, effectState: decision.effectState, ...decision.evidence }, artifactIds: invocation.effects ? [invocation.effects.diffArtifactId] : [], truncated: false, durationMs: 0 };
+      if (decision.action === 'hash-verified') { outcome = 'completed'; result = { ...result, ok: true }; }
+      else if (decision.action === 'original-hash-verified' || decision.action === 'read-only') outcome = 'failed';
+      else outcome = 'unknown'; // ambiguous: deliberately NOT retried
       this.repository.saveInvocation({ ...invocation, state: outcome, result, finishedAt: this.now() });
+      this.effects.mark(invocation.id, decision.effectState);
       this.emit(runId, { type: 'recovery.reconciled', payload: { invocationId: invocation.id, outcome, reason: result.summary } });
+      if (decision.effectState === 'ambiguous') this.emit(runId, { type: 'effect.ambiguous', payload: { invocationId: invocation.id, effectClass, reason: decision.reason } });
       this.emit(runId, { type: outcome === 'completed' ? 'tool.completed' : 'tool.failed', payload: { invocationId: invocation.id, result } });
       this.recordToolResult(runId, { ...invocation, state: outcome, result });
-      if (outcome === 'unknown') { this.block(runId, result.summary, claim, 'review'); return false; }
+      if (decision.action === 'operator-review-required') { this.block(runId, result.summary, claim, 'review'); return false; }
     }
     const checkpoint = this.repository.latestCheckpoint(runId);
     if (checkpoint) {

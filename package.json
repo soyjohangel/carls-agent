@@ -23,7 +23,8 @@
     "verify:clean": "bash scripts/verify-clean.sh",
     "test:live": "tsc -b && vitest run --config vitest.live.config.ts",
     "acceptance:daemon": "pnpm build && node scripts/acceptance-daemon.mjs",
-    "acceptance:processes": "node scripts/acceptance-processes.mjs"
+    "acceptance:processes": "node scripts/acceptance-processes.mjs",
+    "acceptance:effects": "node scripts/acceptance-effects.mjs"
   },
   "devDependencies": {
     "@carls/contracts": "workspace:*",
