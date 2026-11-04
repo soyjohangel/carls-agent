@@ -1,0 +1,222 @@
+=== CARLS local reproducibility gate ===
+NOT independent remote CI. Same host, kernel and system packages as the operator.
+started_at_utc : 2026-11-04T16:10:44Z
+source_repo    : /home/user/carls-agent
+commit         : 71755ec60a37c6c6e9922ca3f03f836173e648b6
+clone_dir      : /tmp/carls-verify-clean.MVhQEO
+host           : Linux 6.1.189+ x86_64
+os             : Debian GNU/Linux 13 (trixie)
+cpu            : Intel(R) Xeon(R) Processor @ 2.60GHz
+cpu_count      : 2
+memory         : 1.9 GiB
+node           : v24.22.2 (/home/user/.local/carls-runtime/node24/bin/node)
+pnpm           : 12.16.1
+git            : git version 2.47.3
+bubblewrap     : bubblewrap 0.12.0
+ripgrep        : ripgrep 14.1.1
+prlimit        : prlimit from util-linux 2.41.5
+
+
+--- STEP: clone committed tree ---
+--- PASS: clone committed tree (0s)
+
+--- STEP: checkout 71755ec ---
+--- PASS: checkout 71755ec (0s)
+
+--- STEP: assert pristine checkout ---
+--- PASS: pristine checkout (no node_modules, dist/ or *.tsbuildinfo)
+
+--- STEP: runtime version check ---
+Scope: all 13 workspace projects
+[WARN] The store at /home/user/.local/share/pnpm/store/v11 is not used because packages cannot be hard linked from it into this project. Using the store at /tmp/.pnpm-store/v11 instead. Set storeDir to choose the store.
+✓ Lockfile passes supply-chain policies (verified 1h ago)
+Lockfile is up to date, resolution step is skipped
+Packages are hard linked from the content-addressable store to the virtual store.
+  Content-addressable store is at: /tmp/.pnpm-store/v11
+  Virtual store is at:             node_modules/.pnpm
+Packages: +198
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 198, reused 198, downloaded 0, added 198, done
+
+devDependencies:
++ @carls/contracts <- packages/contracts
++ @carls/core <- packages/core
++ @carls/daemon <- apps/daemon
++ @carls/design <- packages/design
++ @carls/policy <- packages/policy
++ @carls/providers <- packages/providers
++ @carls/sandbox <- packages/sandbox
++ @carls/scheduler <- packages/scheduler
++ @carls/sdk <- packages/sdk
++ @carls/storage <- packages/storage
++ @carls/tools <- packages/tools
++ @eslint/js 9.39.5
++ @types/node 24.19.2
++ diff 9.0.0
++ eslint 9.39.5
++ fastify 5.12.8
++ typescript 5.9.3
++ typescript-eslint 8.72.1
++ vitest 4.1.0
++ zod 4.6.7
+
+Done in 69ms using pnpm v12.16.1
+$ node scripts/check-runtime.mjs
+Runtime OK: node 24.22.2, pnpm 12.16.1
+--- PASS: runtime version check (0s)
+
+--- STEP: install --frozen-lockfile ---
+Scope: all 13 workspace projects
+[WARN] The store at /home/user/.local/share/pnpm/store/v11 is not used because packages cannot be hard linked from it into this project. Using the store at /tmp/.pnpm-store/v11 instead. Set storeDir to choose the store.
+✓ Lockfile passes supply-chain policies (verified 1h ago)
+Lockfile is up to date, resolution step is skipped
+Done in 18ms using pnpm v12.16.1
+--- PASS: install --frozen-lockfile (0s)
+
+--- STEP: lint ---
+$ tsc -b && eslint . --max-warnings=0
+--- PASS: lint (13s)
+
+--- STEP: typecheck ---
+$ tsc -b --pretty false && tsc -p tsconfig.test.json --pretty false
+--- PASS: typecheck (3s)
+
+--- STEP: test ---
+$ tsc -b && vitest run
+
+[1m[46m RUN [49m[22m [36mv4.1.0 [39m[90m/tmp/carls-verify-clean.MVhQEO/repo[39m
+
+ [32m✓[39m tests/unit/scheduler.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 59[2mms[22m[39m
+ [32m✓[39m tests/integration/effect-journal.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 778[2mms[22m[39m
+ [32m✓[39m tests/integration/approvals-modes.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 1326[2mms[22m[39m
+     [33m[2m✓[22m[39m a hostile README cannot widen an explicit deny even in YOLO [33m 453[2mms[22m[39m
+ [32m✓[39m tests/integration/daemon.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 1321[2mms[22m[39m
+     [33m[2m✓[22m[39m run continues after the creating client disconnects; attach replays history without duplicates [33m 410[2mms[22m[39m
+     [33m[2m✓[22m[39m approval resolved over HTTP resumes the same run without a second patch [33m 546[2mms[22m[39m
+ [32m✓[39m tests/security/process-supervision.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 192[2mms[22m[39m
+ [32m✓[39m tests/integration/provider-retry.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 1807[2mms[22m[39m
+     [33m[2m✓[22m[39m the engine retries a transient provider failure and then completes [33m 1631[2mms[22m[39m
+ [32m✓[39m tests/unit/migration.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 49[2mms[22m[39m
+ [32m✓[39m tests/integration/vertical.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 1235[2mms[22m[39m
+     [33m[2m✓[22m[39m ASK persists approval, applies real patch, runs real test, resumes same run without replay [33m 490[2mms[22m[39m
+ [32m✓[39m tests/unit/modes.test.ts [2m([22m[2m19 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+ [32m✓[39m tests/recovery/recovery.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 1156[2mms[22m[39m
+   [33m[2m✓[22m[39m cancellation during provider streaming is durable and terminal [33m 362[2mms[22m[39m
+   [33m[2m✓[22m[39m second engine cannot claim an active run [33m 363[2mms[22m[39m
+ [32m✓[39m tests/integration/fresh-checkout.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 38676[2mms[22m[39m
+     [33m[2m✓[22m[39m lint, typecheck and test each pass with no dist/ or *.tsbuildinfo present [33m 38674[2mms[22m[39m
+ [32m✓[39m tests/security/sandbox.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 647[2mms[22m[39m
+   [33m[2m✓[22m[39m real sandbox enforces wall-time timeout and kills the process tree [33m 409[2mms[22m[39m
+ [32m✓[39m tests/security/secrets.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 40[2mms[22m[39m
+ [32m✓[39m tests/unit/sse.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 21[2mms[22m[39m
+ [32m✓[39m tests/security/filesystem.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m tests/unit/policy.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m tests/unit/storage.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 177[2mms[22m[39m
+ [32m✓[39m tests/integration/streaming.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 75[2mms[22m[39m
+ [32m✓[39m tests/unit/terminal.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m19 passed[39m[22m[90m (19)[39m
+[2m      Tests [22m [1m[32m124 passed[39m[22m[90m (124)[39m
+[2m   Start at [22m 16:11:00
+[2m   Duration [22m 52.74s[2m (transform 548ms, setup 0ms, import 2.83s, tests 47.61s, environment 2ms)[22m
+
+--- PASS: test (53s)
+
+--- STEP: build ---
+$ tsc -b && node scripts/copy-assets.mjs
+--- PASS: build (0s)
+
+--- STEP: smoke ---
+$ pnpm build && node scripts/smoke.mjs
+$ tsc -b && node scripts/copy-assets.mjs
+dark.text: 15.81:1
+dark.muted: 8.20:1
+dark.accent: 9.51:1
+dark.success: 9.81:1
+dark.warning: 10.52:1
+dark.danger: 8.62:1
+light.text: 14.56:1
+light.muted: 5.70:1
+light.accent: 5.81:1
+light.success: 6.09:1
+light.warning: 6.53:1
+light.danger: 6.73:1
+Validated CARLS / precision instrument; JSON Schema generated from the same Zod contract.
+{
+  "schemaVersion": 1,
+  "phase": 1,
+  "kind": "deterministic-demo",
+  "liveProviderVerified": false,
+  "provider": "scripted-test-double",
+  "runId": "5aade593-6414-49de-8f6d-0c9a2ddf231d",
+  "state": "completed",
+  "model": "DEMO-SCRIPTED-NOT-LIVE",
+  "costUsd": null,
+  "approvals": [
+    {
+      "id": "c43e27ca-0c4a-4234-a554-2d12e9207b46",
+      "action": "fs.patch",
+      "state": "allowed",
+      "scope": "run",
+      "actorId": "demo-operator"
+    },
+    {
+      "id": "9ad8bbc5-59c5-49d1-bdb5-1b2f3aa59294",
+      "action": "validation.run",
+      "state": "allowed",
+      "scope": "run",
+      "actorId": "demo-operator"
+    }
+  ],
+  "invocations": [
+    {
+      "name": "fs.list",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "fs.read",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "fs.search",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "fs.patch",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "validation.run",
+      "state": "completed",
+      "ok": true
+    }
+  ],
+  "patchStarts": 1,
+  "validationExitCode": 0,
+  "checkpoint": {
+    "id": "92fbc210-a77a-402b-9f3f-eddeccc27f42",
+    "sequence": 16,
+    "nextAction": "done"
+  },
+  "eventCount": 99,
+  "finalSource": "export function add(a, b) {\n  return a + b;\n}\n",
+  "secretSentinelPresentInEvents": false
+}
+Demo invariants passed; evidence not written (use --write-evidence to refresh committed artifacts).
+Smoke passed: CLI, schema (config+api), doctor, palette, deterministic vertical demo. Live provider remains unverified without credentials.
+--- PASS: smoke (2s)
+
+--- STEP: worktree must remain clean after verification ---
+--- PASS: worktree clean after verification
+
+=== RESULT: PASS ===
+commit        : 71755ec60a37c6c6e9922ca3f03f836173e648b6
+started_at_utc: 2026-11-04T16:10:44Z
+finished_at_utc: 2026-11-04T16:11:55Z
+duration_s    : 71
+log_file      : docs/evidence/verify-clean-71755ec-20261104T161044Z.log
+Reminder: this is a local gate on the operator host, not independent remote CI.
