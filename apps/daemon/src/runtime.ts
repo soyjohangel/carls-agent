@@ -243,7 +243,18 @@ export class DaemonRuntime {
   /** Map the durable run state onto the task queue outcome. */
   private settleTask(lease: Lease, run: Run): void {
     try {
-      if (run.state === 'completed') { this.scheduler.complete(lease); return; }
+      if (run.state === 'completed') {
+        // A completed RUN is not a completed TASK for campaign children: the
+        // WorkerResult must survive the evidence gate before it is integrated.
+        const verdict = this.campaigns.gateChildCompletion(run);
+        if (verdict && !verdict.accepted) {
+          const detail = verdict.reasons.map(reason => `${reason.code}: ${reason.detail}`).join('; ').slice(0, 800);
+          this.scheduler.fail(lease, { effectClass: 'external', message: `WorkerResult rejected; not integrated. ${detail}` });
+          return;
+        }
+        this.scheduler.complete(lease);
+        return;
+      }
       if (run.state === 'cancelled' || run.state === 'failed') { this.scheduler.fail(lease, { message: run.blockReason ?? 'Run failed', status: 400 }); return; }
       if (run.state === 'blocked') { this.scheduler.fail(lease, { effectClass: 'external', message: run.blockReason ?? 'Blocked for review' }); return; }
       // waiting_approval / paused: release the worker without consuming an attempt outcome.

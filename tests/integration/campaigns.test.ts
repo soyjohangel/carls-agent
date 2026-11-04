@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { startDaemon, type DaemonHandle } from '../../apps/daemon/src/main.js';
 import { DaemonClient } from '../../apps/daemon/src/client.js';
 import { main as cliMain } from '../../apps/cli/src/main.js';
-import { ScriptedProvider, tempProject, type TempProject } from '../fixtures/helpers.js';
+import { ScriptedProvider, assistant, call as toolCall, tempProject, type TempProject } from '../fixtures/helpers.js';
 import type { Message } from '@carls/contracts';
 
 // End-to-end campaign wiring with a TEST DOUBLE provider. This proves the
@@ -26,12 +26,37 @@ afterEach(async () => {
   for (const project of projects.splice(0)) project.cleanup();
 });
 
+/** The child prompt quotes the real task id; a compliant worker echoes it back. */
+function taskIdFromPrompt(messages: Message[]): string {
+  const first = messages.find(message => message.role === 'user');
+  const text = first ? first.content : '';
+  return /"taskId":"([^"]+)"/.exec(text)?.[1] ?? 'unknown';
+}
+function roleFromPrompt(messages: Message[]): string {
+  const first = messages.find(message => message.role === 'user');
+  const text = first ? first.content : '';
+  return /"role":"([^"]+)"/.exec(text)?.[1] ?? 'worker';
+}
+function workerResult(messages: Message[], overrides: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    taskId: taskIdFromPrompt(messages), role: roleFromPrompt(messages), state: 'completed',
+    summary: 'Inspected the fixture; no changes were required.',
+    artifacts: [], modifiedFiles: [], commandsRun: [], tests: [], output: null,
+    sources: [], risks: [], unverified: ['live provider behaviour'], nextAction: 'integrate',
+    ...overrides
+  });
+}
+
 function scriptedProvider(): ScriptedProvider {
-  return new ScriptedProvider((_messages: Message[], call: number) => ({
-    role: 'assistant',
-    content: call === 1 ? `Plan:\n\`\`\`json\n${JSON.stringify(PLAN)}\n\`\`\`` : 'Task complete; nothing further to change.',
-    toolCalls: []
-  }));
+  return new ScriptedProvider((messages: Message[], turn: number) => {
+    if (turn === 1) return assistant(`Plan:\n\`\`\`json\n${JSON.stringify(PLAN)}\n\`\`\``);
+    // A child must do real, journalled work before it may claim "completed":
+    // an empty execution journal is not evidence, however confident the summary.
+    if (!messages.some(message => message.role === 'tool')) {
+      return assistant('Inspecting the fixture before reporting.', [toolCall('inspect', 'fs.read', { path: 'src/add.mjs' })]);
+    }
+    return assistant(workerResult(messages));
+  });
 }
 
 async function fixture(provider = scriptedProvider()) {
@@ -110,7 +135,7 @@ describe('campaigns through the daemon', () => {
     const gate = new Promise<void>(resolve => { release = resolve; });
     const provider = new ScriptedProvider(async (_messages: Message[], call: number) => {
       if (call === 1) await gate;
-      return { role: 'assistant', content: call === 1 ? JSON.stringify(PLAN) : 'done', toolCalls: [] };
+      return { role: 'assistant', content: call === 1 ? JSON.stringify(PLAN) : workerResult(_messages), toolCalls: [] };
     });
     const { client } = await fixture(provider);
     try {
@@ -182,5 +207,84 @@ describe('campaign CLI surface', () => {
     expect(view.apiVersion).toBe(1);
     expect(view.data.id).toBe(payload.data.campaignId);
     expect(view.data.budget.maxToolCalls).toBe(40);
+  });
+});
+
+describe('the result integration gate', () => {
+  test('a valid WorkerResult is accepted and the campaign completes', async () => {
+    const { client } = await fixture();
+    const started = await client.startCampaign({ objective: 'Well reported work', mode: 'ask' });
+    await waitFor(async () => (await client.campaign(started.campaignId)).state === 'completed');
+    const tasks = await client.campaignTasks(started.campaignId);
+    const children = tasks.filter(task => task.role !== 'coordinator');
+    expect(children.length).toBeGreaterThan(0);
+    for (const child of children) {
+      expect(child.state).toBe('completed');
+      expect(child.validation?.accepted).toBe(true);
+    }
+  });
+
+  test('prose alone is not proof: the child is not integrated and the campaign pauses', async () => {
+    const provider = new ScriptedProvider((_messages: Message[], call: number) => ({
+      role: 'assistant',
+      content: call === 1 ? JSON.stringify(PLAN) : 'I finished everything successfully, trust me.',
+      toolCalls: []
+    }));
+    const { client } = await fixture(provider);
+    const started = await client.startCampaign({ objective: 'Unverifiable claim', mode: 'ask' });
+    await waitFor(async () => (await client.campaign(started.campaignId)).state === 'paused');
+    const view = await client.campaign(started.campaignId);
+    expect(view.pauseReason).toMatch(/child result rejected/);
+    expect(view.pauseReason).toMatch(/not integrated/);
+    const tasks = await client.campaignTasks(started.campaignId);
+    const rejected = tasks.find(task => task.validation?.accepted === false);
+    expect(rejected).toBeDefined();
+    expect(rejected?.state).not.toBe('completed');
+    expect(rejected?.validation?.reasons.map(reason => reason.code)).toContain('malformed');
+  });
+
+  test('claiming a file the journal never recorded is rejected, not integrated', async () => {
+    const provider = new ScriptedProvider((messages: Message[], call: number) => ({
+      role: 'assistant',
+      content: call === 1 ? JSON.stringify(PLAN) : workerResult(messages, { modifiedFiles: ['src/never-touched.mjs'] }),
+      toolCalls: []
+    }));
+    const { client } = await fixture(provider);
+    const started = await client.startCampaign({ objective: 'Fabricated modification', mode: 'ask' });
+    await waitFor(async () => (await client.campaign(started.campaignId)).state === 'paused');
+    const tasks = await client.campaignTasks(started.campaignId);
+    const rejected = tasks.find(task => task.validation?.accepted === false);
+    expect(rejected?.validation?.reasons.map(reason => reason.code)).toContain('unverified-modification');
+    expect(rejected?.state).not.toBe('completed');
+  });
+
+  test('claiming a test name the engine never attested is rejected', async () => {
+    const provider = new ScriptedProvider((messages: Message[], call: number) => ({
+      role: 'assistant',
+      content: call === 1 ? JSON.stringify(PLAN) : workerResult(messages, { tests: [{ name: 'all 500 unit tests', status: 'passed', detail: 'green' }] }),
+      toolCalls: []
+    }));
+    const { client } = await fixture(provider);
+    const started = await client.startCampaign({ objective: 'Fabricated tests', mode: 'ask' });
+    await waitFor(async () => (await client.campaign(started.campaignId)).state === 'paused');
+    const tasks = await client.campaignTasks(started.campaignId);
+    const rejected = tasks.find(task => task.validation?.accepted === false);
+    expect(rejected?.validation?.reasons.map(reason => reason.code)).toContain('unverified-test');
+  });
+
+  test('an honest partial result is accepted as partial and never upgraded to completed', async () => {
+    const provider = new ScriptedProvider((messages: Message[], call: number) => ({
+      role: 'assistant',
+      content: call === 1 ? JSON.stringify(PLAN) : workerResult(messages, { state: 'partial', unverified: ['could not run validation'] }),
+      toolCalls: []
+    }));
+    const { client } = await fixture(provider);
+    const started = await client.startCampaign({ objective: 'Honest partial', mode: 'ask' });
+    await waitFor(async () => (await client.campaign(started.campaignId)).state === 'completed');
+    const tasks = await client.campaignTasks(started.campaignId);
+    for (const child of tasks.filter(task => task.role !== 'coordinator')) {
+      expect(child.validation?.accepted).toBe(true);
+      expect(child.validation?.state).toBe('partial');
+    }
   });
 });
