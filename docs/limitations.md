@@ -2,7 +2,7 @@
 
 This file is the authoritative list of what CARLS does **not** demonstrate. It is updated at every subphase boundary. Anything absent from the evidence in `docs/evidence/` must be treated as unverified.
 
-Last updated: 2026-11-04, subphase 2.4 (effect journal and recovery).
+Last updated: 2026-11-04, subphase 2.5 (modes and approvals).
 
 ## Not verified
 
@@ -50,6 +50,10 @@ This is not a security audit and not a production guarantee. Out of scope: kerne
 ## Recovery guarantees (subphase 2.4)
 
 CARLS does **not** claim exactly-once execution. It guarantees that a confirmed effect is never executed twice within a run, and that an effect whose outcome cannot be proven becomes `ambiguous` and is never retried automatically. Recovery rules: reads are safe to retry; patches are resolved by pre/post hash comparison only; interrupted processes are never re-run; external effects always block. Git rollback is not external undo. Recovery requires the crashed engine's lease to expire; it is never stolen.
+
+## Modes (subphase 2.5)
+
+Five modes exist as editable presets: PLAN (read-only; commands denied), ASK, ACCEPT_EDITS, AUTO and YOLO. Precedence is managed restrictions → explicit denies → workspace scope → user authorizations → mode preset → conservative fallback. No mode grants external effects implicitly; instructions and security configuration always escalate. A mode change is operator-only, creates a new policy revision and supersedes every pending approval. `managedRestrictions` is an input to the decision function but no organization-managed policy source is wired yet.
 
 ## Not implemented (and therefore not claimed)
  PLAN/AUTO/YOLO presets, budget ledger, HTTP/SSE API, attach/detach, triads, skills, memory, MCP, browser automation, computer use, web panel, TUI, multi-user authentication, release workflows.

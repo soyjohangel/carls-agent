@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { configSchema, providerProfileSchema, budgetSchema, type CarlsConfig, type CarlsEvent, type Mode, type ProfileName, type ProviderProfile, type Run, type ValidationConfig } from '@carls/contracts';
 import { AgentEngine } from '@carls/core';
-import { createPolicy, sha256, PRESETS, HARD_DENY, SENSITIVE_CONFIG } from '@carls/policy';
+import { createPolicy, sha256, PRESETS, HARD_DENY, SENSITIVE_CONFIG, PRESET_VERSION } from '@carls/policy';
 import { OpenAIChatProvider, UnconfiguredProvider, credentialFor, type ModelProvider } from '@carls/providers';
 import { BubblewrapBackend, pathIsInside } from '@carls/sandbox';
 import { Database, Repository } from '@carls/storage';
@@ -91,7 +91,7 @@ export class CarlsClient {
     const root = realpathSync(options.workspace);
     if (root !== this.workspace) throw new Error('Open a separate client for another workspace');
     const id = randomUUID(); const now = new Date().toISOString(); const workspaceId = `ws_${sha256(root).slice(0, 24)}`;
-    const policyId = `policy_${sha256(JSON.stringify({ workspaceId, mode: options.mode ?? 'ask', presetVersion: 1, presets: PRESETS, hardDeny: HARD_DENY, sensitive: SENSITIVE_CONFIG, deny: this.config.policy.denyPaths, ask: this.config.policy.askPaths })).slice(0, 32)}`;
+    const policyId = `policy_${sha256(JSON.stringify({ workspaceId, mode: options.mode ?? 'ask', presetVersion: PRESET_VERSION, presets: PRESETS, hardDeny: HARD_DENY, sensitive: SENSITIVE_CONFIG, deny: this.config.policy.denyPaths, ask: this.config.policy.askPaths })).slice(0, 32)}`;
     const policy = createPolicy(policyId, workspaceId, options.mode ?? 'ask', this.config.policy.denyPaths, this.config.policy.askPaths);
     const budget = { maxTurns: options.budget?.maxTurns ?? this.config.limits.maxTurns, maxToolCalls: options.budget?.maxToolCalls ?? this.config.limits.maxToolCalls, maxDurationMs: options.budget?.maxDurationMs ?? this.config.limits.maxDurationMs, maxReportedTokens: options.budget?.maxReportedTokens ?? this.config.limits.maxReportedTokens, usedTurns: 0, usedToolCalls: 0, reportedInputTokens: null, reportedOutputTokens: null, estimatedCostUsd: null };
     budgetSchema.parse(budget);
