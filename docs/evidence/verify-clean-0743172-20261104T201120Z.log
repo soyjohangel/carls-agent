@@ -1,0 +1,248 @@
+=== CARLS local reproducibility gate ===
+NOT independent remote CI. Same host, kernel and system packages as the operator.
+started_at_utc : 2026-11-04T20:11:20Z
+source_repo    : /home/user/carls-agent
+commit         : 0743172da52cbfe4296c842fa497d1244f8dbbd7
+clone_dir      : /tmp/carls-verify-clean.dIveON
+host           : Linux 6.1.189+ x86_64
+os             : Debian GNU/Linux 13 (trixie)
+cpu            : Intel(R) Xeon(R) Processor @ 2.60GHz
+cpu_count      : 2
+memory         : 1.9 GiB
+node           : v24.22.2 (/home/user/.local/carls-runtime/node24/bin/node)
+pnpm           : 12.16.1
+git            : git version 2.47.3
+bubblewrap     : bubblewrap 0.12.0
+ripgrep        : ripgrep 14.1.1
+prlimit        : prlimit from util-linux 2.41.5
+
+
+--- STEP: clone committed tree ---
+--- PASS: clone committed tree (0s)
+
+--- STEP: checkout 0743172 ---
+--- PASS: checkout 0743172 (0s)
+
+--- STEP: assert pristine checkout ---
+--- PASS: pristine checkout (no node_modules, dist/ or *.tsbuildinfo)
+
+--- STEP: runtime version check ---
+Scope: all 14 workspace projects
+[WARN] The store at /home/user/.local/share/pnpm/store/v11 is not used because packages cannot be hard linked from it into this project. Using the store at /tmp/.pnpm-store/v11 instead. Set storeDir to choose the store.
+✓ Lockfile passes supply-chain policies (verified 16m ago)
+Lockfile is up to date, resolution step is skipped
+Packages are hard linked from the content-addressable store to the virtual store.
+  Content-addressable store is at: /tmp/.pnpm-store/v11
+  Virtual store is at:             node_modules/.pnpm
+Packages: +198
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 198, reused 198, downloaded 0, added 198, done
+
+devDependencies:
++ @carls/contracts <- packages/contracts
++ @carls/core <- packages/core
++ @carls/daemon <- apps/daemon
++ @carls/design <- packages/design
++ @carls/orchestration <- packages/orchestration
++ @carls/policy <- packages/policy
++ @carls/providers <- packages/providers
++ @carls/sandbox <- packages/sandbox
++ @carls/scheduler <- packages/scheduler
++ @carls/sdk <- packages/sdk
++ @carls/storage <- packages/storage
++ @carls/tools <- packages/tools
++ @eslint/js 9.39.5
++ @types/node 24.19.2
++ diff 9.0.0
++ eslint 9.39.5
++ fastify 5.12.8
++ typescript 5.9.3
++ typescript-eslint 8.72.1
++ vitest 4.1.0
++ zod 4.6.7
+
+Done in 215ms using pnpm v12.16.1
+$ node scripts/check-runtime.mjs
+Runtime OK: node 24.22.2, pnpm 12.16.1
+--- PASS: runtime version check (1s)
+
+--- STEP: install --frozen-lockfile ---
+Scope: all 14 workspace projects
+[WARN] The store at /home/user/.local/share/pnpm/store/v11 is not used because packages cannot be hard linked from it into this project. Using the store at /tmp/.pnpm-store/v11 instead. Set storeDir to choose the store.
+✓ Lockfile passes supply-chain policies (verified 16m ago)
+Lockfile is up to date, resolution step is skipped
+Done in 65ms using pnpm v12.16.1
+--- PASS: install --frozen-lockfile (0s)
+
+--- STEP: lint ---
+$ tsc -b && eslint . --max-warnings=0
+--- PASS: lint (25s)
+
+--- STEP: typecheck ---
+$ tsc -b --pretty false && tsc -p tsconfig.test.json --pretty false
+--- PASS: typecheck (7s)
+
+--- STEP: test ---
+$ node scripts/with-gate-lock.mjs test -- bash scripts/run-tests.sh
+
+[1m[46m RUN [49m[22m [36mv4.1.0 [39m[90m/tmp/carls-verify-clean.dIveON/repo[39m
+
+ [32m✓[39m tests/unit/orchestration.test.ts [2m([22m[2m26 tests[22m[2m)[22m[32m 156[2mms[22m[39m
+ [32m✓[39m tests/unit/scheduler.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 216[2mms[22m[39m
+ [32m✓[39m tests/integration/effect-journal.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 1796[2mms[22m[39m
+     [33m[2m✓[22m[39m cut BEFORE started: nothing is journaled and the patch is not applied [33m 639[2mms[22m[39m
+     [33m[2m✓[22m[39m cut AFTER confirmed: the same logical effect is never executed twice [33m 436[2mms[22m[39m
+     [33m[2m✓[22m[39m started and idempotency key are durable before the effect, confirmed after it [33m 429[2mms[22m[39m
+ [32m✓[39m tests/integration/approvals-modes.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 2702[2mms[22m[39m
+     [33m[2m✓[22m[39m a hot mode change SUPERSEDES pending approvals instead of inheriting them [33m 370[2mms[22m[39m
+     [33m[2m✓[22m[39m narrowing the mode also supersedes, so the operator decides under current policy [33m 389[2mms[22m[39m
+     [33m[2m✓[22m[39m a hostile README cannot widen an explicit deny even in YOLO [33m 821[2mms[22m[39m
+ [32m✓[39m tests/unit/campaigns.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 198[2mms[22m[39m
+ [32m✓[39m tests/integration/daemon.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 2615[2mms[22m[39m
+     [33m[2m✓[22m[39m run continues after the creating client disconnects; attach replays history without duplicates [33m 797[2mms[22m[39m
+     [33m[2m✓[22m[39m approval resolved over HTTP resumes the same run without a second patch [33m 974[2mms[22m[39m
+     [33m[2m✓[22m[39m the discovery token is never present in the event log [33m 466[2mms[22m[39m
+ [32m✓[39m tests/integration/budgets.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 2174[2mms[22m[39m
+     [33m[2m✓[22m[39m sources are never summed into one indistinguishable number [33m 526[2mms[22m[39m
+     [33m[2m✓[22m[39m UNKNOWN cost is null, never zero [33m 389[2mms[22m[39m
+     [33m[2m✓[22m[39m cost becomes known only when every token row carries a price [33m 432[2mms[22m[39m
+     [33m[2m✓[22m[39m the engine PAUSES on exhaustion and resumes after an operator increase [33m 327[2mms[22m[39m
+ [32m✓[39m tests/security/process-supervision.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 309[2mms[22m[39m
+ [32m✓[39m tests/integration/provider-retry.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 2578[2mms[22m[39m
+     [33m[2m✓[22m[39m the engine retries a transient provider failure and then completes [33m 2201[2mms[22m[39m
+ [32m✓[39m tests/integration/campaigns.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 3137[2mms[22m[39m
+     [33m[2m✓[22m[39m the coordinator runs as an ordinary run in PLAN mode and its plan becomes child tasks [33m 761[2mms[22m[39m
+     [33m[2m✓[22m[39m children never run before the plan exists, and the campaign settles only after them [33m 365[2mms[22m[39m
+     [33m[2m✓[22m[39m cancelling a campaign stops it and is reflected in its tasks [33m 580[2mms[22m[39m
+     [33m[2m✓[22m[39m the aggregated campaign budget is reported and raising it requires a reason [33m 436[2mms[22m[39m
+     [33m[2m✓[22m[39m isolation capability is reported honestly on the campaign view [33m 393[2mms[22m[39m
+     [33m[2m✓[22m[39m campaign start and status emit a stable versioned JSON envelope [33m 392[2mms[22m[39m
+ [32m✓[39m tests/unit/migration.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 144[2mms[22m[39m
+ [32m✓[39m tests/integration/vertical.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 2460[2mms[22m[39m
+     [33m[2m✓[22m[39m ASK persists approval, applies real patch, runs real test, resumes same run without replay [33m 1026[2mms[22m[39m
+     [33m[2m✓[22m[39m ACCEPT_EDITS edits ordinary code but still asks for validation [33m 329[2mms[22m[39m
+     [33m[2m✓[22m[39m pause and resume preserve pending tool call and same run identity [33m 382[2mms[22m[39m
+     [33m[2m✓[22m[39m CLI headless emits NDJSON, exits 2 for approval and control CLI resolves without credentials [33m 386[2mms[22m[39m
+ [32m✓[39m tests/unit/modes.test.ts [2m([22m[2m19 tests[22m[2m)[22m[32m 30[2mms[22m[39m
+ [32m✓[39m tests/recovery/recovery.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 1955[2mms[22m[39m
+   [33m[2m✓[22m[39m started patch with verified after-hash is reconciled, not replayed, and drift blocks for review [33m 450[2mms[22m[39m
+   [33m[2m✓[22m[39m ambiguous started validation becomes unknown and blocks resume without automatic replay [33m 485[2mms[22m[39m
+   [33m[2m✓[22m[39m cancellation during provider streaming is durable and terminal [33m 416[2mms[22m[39m
+   [33m[2m✓[22m[39m second engine cannot claim an active run [33m 430[2mms[22m[39m
+ [32m✓[39m tests/security/sandbox.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 802[2mms[22m[39m
+   [33m[2m✓[22m[39m real sandbox enforces wall-time timeout and kills the process tree [33m 417[2mms[22m[39m
+ [32m✓[39m tests/integration/fresh-checkout.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 83947[2mms[22m[39m
+     [33m[2m✓[22m[39m lint, typecheck and test each pass with no dist/ or *.tsbuildinfo present [33m 83944[2mms[22m[39m
+ [32m✓[39m tests/security/secrets.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 79[2mms[22m[39m
+ [32m✓[39m tests/unit/sse.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 50[2mms[22m[39m
+ [32m✓[39m tests/security/filesystem.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 47[2mms[22m[39m
+ [32m✓[39m tests/unit/policy.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+ [32m✓[39m tests/unit/storage.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 327[2mms[22m[39m
+ [32m✓[39m tests/integration/streaming.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 189[2mms[22m[39m
+ [32m✓[39m tests/unit/terminal.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m23 passed[39m[22m[90m (23)[39m
+[2m      Tests [22m [1m[32m183 passed[39m[22m[90m (183)[39m
+[2m   Start at [22m 20:11:54
+[2m   Duration [22m 120.07s[2m (transform 1.66s, setup 0ms, import 8.17s, tests 105.94s, environment 4ms)[22m
+
+--- PASS: test (121s)
+
+--- STEP: build ---
+$ tsc -b && node scripts/copy-assets.mjs
+--- PASS: build (0s)
+
+--- STEP: smoke ---
+$ pnpm build && node scripts/smoke.mjs
+$ tsc -b && node scripts/copy-assets.mjs
+dark.text: 15.81:1
+dark.muted: 8.20:1
+dark.accent: 9.51:1
+dark.success: 9.81:1
+dark.warning: 10.52:1
+dark.danger: 8.62:1
+light.text: 14.56:1
+light.muted: 5.70:1
+light.accent: 5.81:1
+light.success: 6.09:1
+light.warning: 6.53:1
+light.danger: 6.73:1
+Validated CARLS / precision instrument; JSON Schema generated from the same Zod contract.
+{
+  "schemaVersion": 1,
+  "phase": 1,
+  "kind": "deterministic-demo",
+  "liveProviderVerified": false,
+  "provider": "scripted-test-double",
+  "runId": "af812478-d6a6-469a-873c-ae80b9d296cf",
+  "state": "completed",
+  "model": "DEMO-SCRIPTED-NOT-LIVE",
+  "costUsd": null,
+  "approvals": [
+    {
+      "id": "33ba1b1e-e431-40f3-afe4-694397194752",
+      "action": "fs.patch",
+      "state": "allowed",
+      "scope": "run",
+      "actorId": "demo-operator"
+    },
+    {
+      "id": "1a37956d-a957-4711-83dd-14f98df51906",
+      "action": "validation.run",
+      "state": "allowed",
+      "scope": "run",
+      "actorId": "demo-operator"
+    }
+  ],
+  "invocations": [
+    {
+      "name": "fs.list",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "fs.read",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "fs.search",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "fs.patch",
+      "state": "completed",
+      "ok": true
+    },
+    {
+      "name": "validation.run",
+      "state": "completed",
+      "ok": true
+    }
+  ],
+  "patchStarts": 1,
+  "validationExitCode": 0,
+  "checkpoint": {
+    "id": "7fad7d77-d17d-4e4f-ae0d-20f0a940b406",
+    "sequence": 16,
+    "nextAction": "done"
+  },
+  "eventCount": 99,
+  "finalSource": "export function add(a, b) {\n  return a + b;\n}\n",
+  "secretSentinelPresentInEvents": false
+}
+Demo invariants passed; evidence not written (use --write-evidence to refresh committed artifacts).
+Smoke passed: CLI, schema (config+api), doctor, palette, deterministic vertical demo. Live provider remains unverified without credentials.
+--- PASS: smoke (4s)
+
+--- STEP: worktree must remain clean after verification ---
+--- PASS: worktree clean after verification
+
+=== RESULT: PASS ===
+commit        : 0743172da52cbfe4296c842fa497d1244f8dbbd7
+started_at_utc: 2026-11-04T20:11:20Z
+finished_at_utc: 2026-11-04T20:13:58Z
+duration_s    : 158
+log_file      : docs/evidence/verify-clean-0743172-20261104T201120Z.log
+Reminder: this is a local gate on the operator host, not independent remote CI.

@@ -26,7 +26,7 @@ workspace. También se restauró `.git/config`, que el reinicio había vaciado.
 | `pnpm typecheck` | **PASS** |
 | `pnpm test` (suite completa, incluye checkout limpio anidado) | **183/183 PASS**, 23 archivos, 108 s |
 | `pnpm acceptance:all` | **124/124 PASS, 0 FAIL** — sin regresión de Fase 2 |
-| Gate de checkout limpio sobre el commit final | Ver log `verify-clean-*.log` en este directorio |
+| Gate de checkout limpio sobre `0743172` | **PASS**, 158 s, **183/183** en una sola corrida (`verify-clean-0743172-20261104T201120Z.log`) |
 
 Memoria disponible antes/después de la suite: **1511 → 1345 MiB**. No hubo
 agotamiento. Los gates pesados se ejecutaron **uno a uno**, y ahora el lock lo
