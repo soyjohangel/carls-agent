@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "composite": false, "noEmit": true, "rootDir": "." },
-  "include": ["packages/**/*.ts", "apps/**/*.ts", "tests/**/*.ts", "vitest.config.ts"],
+  "include": ["packages/**/*.ts", "apps/**/*.ts", "tests/**/*.ts", "vitest.config.ts","vitest.live.config.ts"],
   "exclude": ["**/dist/**", "node_modules/**", "docs/research/code/**"]
 }

@@ -5,7 +5,7 @@
   "type": "module",
   "packageManager": "pnpm@12.16.1",
   "engines": {
-    "node": ">=24.22.2 <25"
+    "node": "24.22.2"
   },
   "scripts": {
     "build": "tsc -b && node scripts/copy-assets.mjs",
@@ -13,12 +13,15 @@
     "lint": "tsc -b && eslint . --max-warnings=0",
     "test": "tsc -b && vitest run",
     "test:watch": "tsc -b && vitest",
-    "verify": "pnpm build && pnpm lint && pnpm typecheck && pnpm test && pnpm smoke",
+    "verify": "pnpm runtime:check && pnpm build && pnpm lint && pnpm typecheck && pnpm test && pnpm smoke",
     "smoke": "pnpm build && node scripts/smoke.mjs",
     "demo": "pnpm build && node tests/integration/demo.mjs",
     "demo:evidence": "pnpm build && node tests/integration/demo.mjs --write-evidence",
     "design:validate": "pnpm build && node scripts/validate-design.mjs",
-    "carls": "node apps/cli/dist/main.js"
+    "carls": "node apps/cli/dist/main.js",
+    "runtime:check": "node scripts/check-runtime.mjs",
+    "verify:clean": "bash scripts/verify-clean.sh",
+    "test:live": "tsc -b && vitest run --config vitest.live.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
