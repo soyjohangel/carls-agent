@@ -1,0 +1,172 @@
+{
+  "baseUrl": "https://sharellm.net/v1",
+  "credentialSource": "env:SHARELLM_API_KEY",
+  "requestsSent": 6,
+  "requestBudget": 6,
+  "maxTokensPerRequest": 64,
+  "structuredOutput": "not tested (not advertised in /v1/models; would exceed the authorized request budget)",
+  "note": "Protocol conformance only. Not a measure of model quality. No model output was executed.",
+  "results": [
+    {
+      "model": "glm-5.3-flash",
+      "tests": {
+        "text": {
+          "verdict": "fail_empty_content",
+          "httpStatus": 200,
+          "latencyMs": 31766,
+          "finishReason": "length",
+          "returnedModel": "z-ai/glm-5.3-flash",
+          "usage": {
+            "prompt_tokens": 21,
+            "completion_tokens": 64,
+            "total_tokens": 85,
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": null,
+              "audio_tokens": null,
+              "reasoning_tokens": 64,
+              "rejected_prediction_tokens": null
+            }
+          },
+          "contentPreview": ""
+        },
+        "streaming": {
+          "verdict": "pass",
+          "latencyMs": 599,
+          "chunks": 14,
+          "contentChars": 9,
+          "finishReason": "stop",
+          "sawDone": true,
+          "usage": {
+            "prompt_tokens": 24,
+            "completion_tokens": 40,
+            "total_tokens": 64,
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": null,
+              "audio_tokens": null,
+              "reasoning_tokens": 32,
+              "rejected_prediction_tokens": null
+            }
+          }
+        },
+        "toolCalling": {
+          "verdict": "pass",
+          "latencyMs": 1554,
+          "toolName": "add",
+          "arguments": {
+            "b": 3,
+            "a": 2
+          },
+          "finishReason": "tool_calls",
+          "executed": false
+        }
+      }
+    },
+    {
+      "model": "qwen3.8-flash",
+      "tests": {
+        "text": {
+          "verdict": "pass",
+          "httpStatus": 200,
+          "latencyMs": 18609,
+          "finishReason": "stop",
+          "returnedModel": "self-dploy/Qwen3.8-Flash-Next",
+          "usage": {
+            "prompt_tokens": 61,
+            "total_tokens": 100,
+            "completion_tokens": 39,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0,
+              "image_tokens": 0
+            },
+            "reasoning_tokens": 34,
+            "cost": 0.00002898,
+            "cost_details": {
+              "upstream_inference_cost": 0.00002898,
+              "upstream_inference_prompt_cost": 0.00000854,
+              "upstream_inference_completions_cost": 0.00002044,
+              "total_cost": 0.00002898,
+              "input_cost": 0.00000854,
+              "output_cost": 0.00002044,
+              "cached_input_cost": 0,
+              "cache_write_input_cost": 0,
+              "request_cost": 0,
+              "web_search_cost": 0,
+              "image_input_cost": null,
+              "image_output_cost": null,
+              "audio_input_cost": null,
+              "data_storage_cost": 0.00000134
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 34,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          },
+          "contentPreview": "\n\nPROBE_OK"
+        },
+        "streaming": {
+          "verdict": "pass",
+          "latencyMs": 1190,
+          "chunks": 20,
+          "contentChars": 11,
+          "finishReason": "stop",
+          "sawDone": true,
+          "usage": {
+            "prompt_tokens": 64,
+            "completion_tokens": 51,
+            "total_tokens": 155,
+            "reasoning_tokens": 40,
+            "cost": 0.00003444,
+            "cost_details": {
+              "upstream_inference_cost": 0.00003444,
+              "upstream_inference_prompt_cost": 0.00000896,
+              "upstream_inference_completions_cost": 0.00002548,
+              "total_cost": 0.00003444,
+              "input_cost": 0.00000896,
+              "output_cost": 0.00002548,
+              "cached_input_cost": 0,
+              "cache_write_input_cost": 0,
+              "request_cost": 0,
+              "web_search_cost": 0,
+              "image_input_cost": null,
+              "image_output_cost": null,
+              "audio_input_cost": null,
+              "data_storage_cost": 0.00000155
+            },
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0,
+              "image_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 40,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        "toolCalling": {
+          "verdict": "fail_no_tool_call",
+          "latencyMs": 2602,
+          "toolName": null,
+          "arguments": null,
+          "finishReason": "length",
+          "executed": false
+        }
+      }
+    }
+  ]
+}
