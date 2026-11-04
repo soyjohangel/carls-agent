@@ -2,7 +2,7 @@
 
 Status: reflects the implemented system. Updated at each subphase boundary. Anything described as deferred is **not implemented**.
 
-Last updated: 2026-11-04, subphase 2.5.
+Last updated: 2026-11-04, subphase 2.6.
 
 ## Principle
 
@@ -85,7 +85,11 @@ Every effectful invocation journals `started` plus an idempotency key **before**
 
 `packages/policy/presets.ts` holds the five mode presets as data (`PRESET_VERSION = 2`) plus a single `decide()` precedence function: managed restrictions → explicit denies → workspace scope → user authorizations → mode preset → conservative fallback. External effects are denied implicitly in every mode. Approvals are durable, bound to the normalized argument digest, resources and policy revision, and carry a TTL; states are pending/allowed/denied/expired/superseded. An operator mode change creates a new policy revision and supersedes all pending approvals with an audit event each.
 
-## Still deferred after 2.5
+## Budgets and streaming (subphase 2.6)
+
+`BudgetLedger` appends rows to `budget_ledger` with an explicit source (`provider-reported` / `estimated` / `measured`) and aggregates them into separate buckets. A single `checkBudget()` gate warns at 80 % once per dimension and **pauses** on exhaustion with a checkpoint; `increaseBudget` is operator-only, monotonic and audited, and the daemon re-enqueues the paused run. Cost is `null` with `costKnown: false` unless every token row is priced. SSE delivers a snapshot then ordered event ids, resumes from `Last-Event-ID`, and bounds slow consumers by disconnection; closing a stream never cancels a run. `steer` records guidance without cancelling.
+
+## Still deferred after 2.6
 Cgroup accounting and orphan reconciliation, effect-journal recovery states, PLAN/AUTO/YOLO presets, budget ledger enforcement, attach/detach budget warnings, triads, skills, memory, MCP, browser, computer use, web panel. The schema reserves space for several of these; no behaviour is claimed.
 
 ## Related documents

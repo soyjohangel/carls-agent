@@ -1,0 +1,30 @@
+PASS  daemon started credential-free
+Run d4fbca53-cc00-4386-9fb7-d8b8bcb519d9 started in the daemon. Attach with: carls attach d4fbca53-cc00-4386-9fb7-d8b8bcb519d9
+PASS  run --detach returned a run id and the CLI exited — run=d4fbca53-cc00-4386-9fb7-d8b8bcb519d9
+PASS  run persisted after the creating CLI exited — state=blocked
+PASS  SSE delivered a snapshot — snapshots=1
+PASS  SSE delivered ordered event ids — ids=1,2,3,4,5,6
+PASS  closing the SSE stream did not cancel the run — state=blocked
+PASS  reconnect with Last-Event-ID delivered no duplicates — overlap=0
+PASS  reconnect lost no events after the cursor — expected=0 missing=0
+PASS  daemon stays responsive while a slow client is attached — health=6ms
+PASS  a second client streams normally while the slow client lags — fast ids=16
+PASS  budget endpoint responds
+PASS  unknown cost is reported as null, not zero — costUsd=null
+PASS  the unknown-cost note says unknown is not zero — Cost UNKNOWN: no price is configured for this model. Unknown is not zero.
+PASS  budget covers turns, tools, time, tokens, processes and disk — turns,toolCalls,durationMs,reportedTokens,processes,diskBytes
+PASS  injected paused-at-budget state is readable
+PASS  operator budget increase accepted over HTTP — status=200
+PASS  the new limit is durable
+PASS  budget.increased event is durable
+PASS  budget increase without a token is refused — status=401
+PASS  a decrease is refused — status=400
+PASS  steer accepted over HTTP — status=200
+PASS  steer did not cancel the run — state=paused
+PASS  run.steered event is durable
+PASS  no run.cancelled event was produced by steering
+PASS  carls budget works over the daemon — code=0
+PASS  carls mode accepts the new PLAN mode — code=0
+PASS  carls steer works over the daemon — code=0
+
+27/27 checks passed

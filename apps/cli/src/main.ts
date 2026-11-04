@@ -28,7 +28,10 @@ Usage:
   carls approvals [--all]               carls approve <approval-id> [--scope once|run|workspace]
   carls deny <approval-id> [--reason text]
   carls pause <run-id>                  carls resume <run-id>        carls cancel <run-id>
-  carls mode <run-id> <ask|accept-edits> --reason TEXT
+  carls mode <run-id> <plan|ask|accept-edits|auto|yolo> --reason TEXT
+  carls budget <run-id>                 Show budget usage, cost and limits
+  carls budget <run-id> --max-tools N --reason TEXT   Raise a limit and resume
+  carls steer <run-id> <instruction>    Add guidance WITHOUT cancelling
   carls artifacts <run-id>              carls artifact <artifact-id>
   carls providers                       carls models
   carls doctor                          carls schema [config|tools|api]
@@ -37,7 +40,7 @@ Options:
   --state-dir DIR       Daemon-owned SQLite/artifacts (default: XDG state)
   --config FILE         Operator-owned JSON outside target workspace
   --profile NAME        fast | balanced | deep
-  --mode MODE           ask (default) | accept-edits
+  --mode MODE           plan | ask (default) | accept-edits | auto | yolo
   --detach              Return the run id immediately; the run keeps running
   --non-interactive     Accepted for compatibility; the CLI never prompts
   --budget N            Maximum reported input+output tokens
@@ -57,7 +60,7 @@ Credentials and model come from environment/operator config; see .env.example.
 const options = {
   workspace: { type: 'string' as const }, 'state-dir': { type: 'string' as const }, config: { type: 'string' as const },
   profile: { type: 'string' as const }, mode: { type: 'string' as const }, budget: { type: 'string' as const },
-  'max-turns': { type: 'string' as const }, scope: { type: 'string' as const }, 'ttl-minutes': { type: 'string' as const },
+  'max-turns': { type: 'string' as const }, 'max-tools': { type: 'string' as const }, 'max-duration-ms': { type: 'string' as const }, 'max-tokens': { type: 'string' as const }, scope: { type: 'string' as const }, 'ttl-minutes': { type: 'string' as const },
   json: { type: 'boolean' as const, default: false }, 'no-color': { type: 'boolean' as const, default: false },
   detach: { type: 'boolean' as const, default: false }, reason: { type: 'string' as const },
   'non-interactive': { type: 'boolean' as const, default: false },
@@ -233,8 +236,27 @@ export async function main(argv = process.argv.slice(2), io: CliIo = { stdout: s
     }
     if (command === 'mode') {
       const mode = positionals[2];
-      if (mode !== 'ask' && mode !== 'accept-edits') throw new Error('Mode must be ask or accept-edits');
+      if (mode !== 'plan' && mode !== 'ask' && mode !== 'accept-edits' && mode !== 'auto' && mode !== 'yolo') throw new Error('Mode must be plan, ask, accept-edits, auto or yolo');
       output(await client.changeMode(required(positionals[1], 'run-id'), { mode, actorId: actor(), reason: required(values.reason, '--reason') }));
+      return 0;
+    }
+
+    if (command === 'budget') {
+      const runId = required(positionals[1], 'run-id');
+      const changes: { maxTurns?: number; maxToolCalls?: number; maxDurationMs?: number; maxReportedTokens?: number } = {};
+      if (values['max-turns'] !== undefined) changes.maxTurns = Number(values['max-turns']);
+      if (values['max-tools'] !== undefined) changes.maxToolCalls = Number(values['max-tools']);
+      if (values['max-duration-ms'] !== undefined) changes.maxDurationMs = Number(values['max-duration-ms']);
+      if (values['max-tokens'] !== undefined) changes.maxReportedTokens = Number(values['max-tokens']);
+      if (Object.keys(changes).length === 0) { output(await client.budget(runId)); return 0; }
+      output(await client.increaseBudget(runId, { ...changes, actorId: actor(), reason: required(values.reason, '--reason') }));
+      return 0;
+    }
+
+    if (command === 'steer') {
+      // Steering is NOT cancellation: it adds an operator instruction and leaves
+      // the run alive. Cancel remains a separate explicit command.
+      output(await client.steer(required(positionals[1], 'run-id'), required(positionals[2], 'instruction'), actor()));
       return 0;
     }
 

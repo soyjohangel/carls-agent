@@ -10,9 +10,10 @@ import { BubblewrapBackend, validationDigest } from '@carls/sandbox';
 import { ProviderHttpError, type ModelProvider, type ProviderTurn } from '@carls/providers';
 import { LoopDetector, backoffDelay, classifyFailure, describeVerdict } from '@carls/scheduler';
 import { EffectJournal, effectClassFor, type EffectClass } from './effect-journal.js';
+import { BudgetLedger, describeExhaustion, type BudgetLimits } from './budget.js';
 import { z } from 'zod';
 
-export interface EngineOptions { secretValues?: string[]; provider?: ModelProvider; sandbox?: BubblewrapBackend; leaseMs?: number; now?: () => number; maxProviderAttempts?: number; loopRepeatLimit?: number; noProgressMs?: number; sleep?: (ms: number, signal: AbortSignal) => Promise<void> }
+export interface EngineOptions { secretValues?: string[]; provider?: ModelProvider; sandbox?: BubblewrapBackend; leaseMs?: number; now?: () => number; maxProviderAttempts?: number; loopRepeatLimit?: number; noProgressMs?: number; budgetLimits?: Partial<BudgetLimits>; sleep?: (ms: number, signal: AbortSignal) => Promise<void> }
 export interface CreateRunOptions { workspace: string; objective: string; run: Run; policy: PolicyRevision }
 export class AgentEngine {
   readonly sandbox: BubblewrapBackend;
@@ -21,10 +22,13 @@ export class AgentEngine {
   private loopDetectors = new Map<string, LoopDetector>();
   private readonly processes: ProcessSupervisor;
   private readonly effects: EffectJournal;
+  private readonly budgets: BudgetLedger;
+  private readonly budgetWarned = new Map<string, Set<string>>();
   constructor(readonly repository: Repository, readonly options: EngineOptions) {
     this.sandbox = options.sandbox ?? new BubblewrapBackend();
     this.processes = new ProcessSupervisor(repository);
     this.effects = new EffectJournal(repository);
+    this.budgets = new BudgetLedger(repository);
     this.leaseMs = options.leaseMs ?? 30_000;
     if (this.leaseMs < 1000 || this.leaseMs > 60_000) throw new Error('Invalid engine lease');
   }
@@ -99,7 +103,7 @@ export class AgentEngine {
       let run = this.repository.run(runId);
       if (run.controlRequest === 'cancel') { this.finish(runId, 'cancelled', 'Operator cancellation at safe boundary', claim); return; }
       if (run.controlRequest === 'pause') { this.transition(runId, 'paused', claim, { reason: 'Operator pause at safe boundary' }, 'run.paused'); this.checkpoint(runId, this.nextAction(runId), 'Paused at safe boundary', claim); return; }
-      if (Date.now() - Date.parse(run.createdAt) >= run.budget.maxDurationMs) { this.block(runId, 'Wall-time budget exhausted', claim, 'review'); return; }
+      if (this.checkBudget(runId, claim) === 'stop') return;
       const messages = this.repository.messages(runId);
       const last = messages.at(-1);
       if (last?.role === 'assistant' && last.toolCalls.length) {
@@ -122,7 +126,7 @@ export class AgentEngine {
         return;
       }
       run = this.spendTurn(runId, claim);
-      if (run.budget.usedTurns > run.budget.maxTurns) { this.block(runId, 'Model-turn budget exhausted', claim, 'review'); return; }
+      if (this.checkBudget(runId, claim) === 'stop') return;
       const system = this.systemPrompt(runId);
       const messageId = randomUUID();
       let buffer = ''; let lastFlush = Date.now(); let secretCarry = ''; const streamDisplay = new TerminalDisplay();
@@ -263,7 +267,7 @@ export class AgentEngine {
         this.checkpoint(runId, 'review', reason, claim);
         return 'stop';
       }
-      if (run.budget.usedToolCalls >= run.budget.maxToolCalls) { this.block(runId, 'Tool-call budget exhausted', claim, 'review'); return 'stop'; }
+      if (this.checkBudget(runId, claim) === 'stop') return 'stop';
       // A confirmed effect is NEVER executed twice, even if the model proposes
       // the identical call again under a new call id.
       if (this.effects.alreadyConfirmed(runId, invocation.name, invocation.argumentDigest, invocation.id)) {
@@ -282,6 +286,7 @@ export class AgentEngine {
         // Journal `started` + idempotency key BEFORE the effect can happen.
         this.effects.begin(started);
         this.emit(runId, { type: 'tool.started', payload: { invocationId: started.id, name: started.name, pid: null } });
+        this.budgets.record(runId, 'tool_calls', 1, 'measured', { taskId: this.repository.run(runId).taskId });
         this.emit(runId, { type: 'budget.updated', payload: { budget: this.repository.run(runId).budget } });
       });
       const startedInvocation = this.repository.invocations(runId).find(item => item.id === invocation.id);
@@ -480,6 +485,73 @@ export class AgentEngine {
     this.checkpoint(runId, this.nextAction(runId), 'Recovery reconciliation at safe boundary', claim);
     return true;
   }
+  /**
+   * Single budget gate. Exhaustion PAUSES with a reason so the operator can raise
+   * the limit and resume; it does not fail the run. Warnings are emitted once per
+   * dimension per run so the event log is not flooded.
+   */
+  private checkBudget(runId: string, claim: RunClaim): 'stop' | 'continue' {
+    const run = this.repository.run(runId);
+    const elapsed = Date.now() - Date.parse(run.createdAt);
+    const verdict = this.budgets.evaluate(runId, run.budget, elapsed, this.options.budgetLimits ?? {});
+    const warned = this.budgetWarned.get(runId) ?? new Set<string>();
+    for (const warning of verdict.warnings) {
+      if (warned.has(warning.dimension)) continue;
+      warned.add(warning.dimension);
+      this.emit(runId, { type: 'budget.warning', payload: { dimension: warning.dimension, used: warning.used, limit: warning.limit, ratio: warning.ratio } }, claim);
+    }
+    this.budgetWarned.set(runId, warned);
+    if (verdict.exhausted) {
+      const reason = describeExhaustion(verdict.exhausted);
+      this.emit(runId, { type: 'budget.exhausted', payload: { dimension: verdict.exhausted.dimension, used: verdict.exhausted.used, limit: verdict.exhausted.limit, reason } }, claim);
+      this.transition(runId, 'paused', claim, { reason }, 'run.paused');
+      this.checkpoint(runId, 'review', reason, claim);
+      return 'stop';
+    }
+    return 'continue';
+  }
+
+  budgetVerdict(runId: string): ReturnType<BudgetLedger['evaluate']> {
+    const run = this.repository.run(runId);
+    return this.budgets.evaluate(runId, run.budget, Date.now() - Date.parse(run.createdAt), this.options.budgetLimits ?? {});
+  }
+
+  /** Operator-only budget increase. Never callable by the model. */
+  increaseBudget(runId: string, changes: { maxTurns?: number | undefined; maxToolCalls?: number | undefined; maxDurationMs?: number | undefined; maxReportedTokens?: number | undefined }, actorId: string, reason: string): Run {
+    if (actorId === 'engine' || actorId === 'model' || actorId.length === 0) throw new Error('Only an operator client may change a budget');
+    if (reason.trim().length === 0) throw new Error('A budget increase requires a recorded reason');
+    const entries = Object.entries(changes).filter(([, value]) => value !== undefined);
+    if (entries.length === 0) throw new Error('No budget change requested');
+    return this.repository.database.transaction(() => {
+      const run = this.repository.run(runId);
+      if (terminalState(run.state)) throw new Error('Run already terminal');
+      const budget = { ...run.budget };
+      for (const [key, value] of entries) {
+        const current = budget[key as 'maxTurns' | 'maxToolCalls' | 'maxDurationMs' | 'maxReportedTokens'];
+        if ((value as number) <= current) throw new Error(`Budget ${key} may only be increased (current ${current})`);
+        budget[key as 'maxTurns' | 'maxToolCalls' | 'maxDurationMs' | 'maxReportedTokens'] = value as number;
+      }
+      const updated: Run = { ...run, budget, updatedAt: this.now() };
+      this.repository.saveRun(updated);
+      // Warnings may legitimately fire again against the new limits.
+      this.budgetWarned.delete(runId);
+      this.emit(runId, { type: 'budget.increased', payload: { actorId, reason, budget } });
+      return this.repository.run(runId);
+    });
+  }
+
+  /** Steering adds an operator instruction; it never cancels the run. */
+  steer(runId: string, instruction: string, actorId: string): Run {
+    if (actorId === 'engine' || actorId === 'model' || actorId.length === 0) throw new Error('Only an operator client may steer a run');
+    if (instruction.trim().length === 0) throw new Error('Steering requires an instruction');
+    return this.repository.database.transaction(() => {
+      const run = this.repository.run(runId);
+      if (terminalState(run.state)) throw new Error('Run already terminal');
+      this.emit(runId, { type: 'run.steered', payload: { actorId, instruction } });
+      return run;
+    });
+  }
+
   private nextAction(runId: string): CheckpointManifest['nextAction'] {
     const run = this.repository.run(runId);
     if (terminalState(run.state)) return 'done';
@@ -526,12 +598,18 @@ export class AgentEngine {
     const run = this.repository.run(runId); const b = run.budget;
     const add = (a: number | null, b: number | null): number | null => a === null || b === null ? null : a + b;
     this.repository.saveRun({ ...run, budget: { ...b, reportedInputTokens: add(b.reportedInputTokens, usage.inputTokens), reportedOutputTokens: add(b.reportedOutputTokens, usage.outputTokens) } });
+    // Ledger rows keep the SOURCE explicit: provider-reported when the provider
+    // actually reported it, otherwise nothing is invented. Cost stays null
+    // because no price is configured, and null must never be read as zero.
+    const model = run.profile.model;
+    if (usage.inputTokens !== null) this.budgets.record(runId, 'input_tokens', usage.inputTokens, 'provider-reported', { taskId: run.taskId, model });
+    if (usage.outputTokens !== null) this.budgets.record(runId, 'output_tokens', usage.outputTokens, 'provider-reported', { taskId: run.taskId, model });
+    if (usage.cachedTokens !== null) this.budgets.record(runId, 'cached_tokens', usage.cachedTokens, 'provider-reported', { taskId: run.taskId, model });
     this.emit(runId, { type: 'budget.updated', payload: { budget: this.repository.run(runId).budget } });
-    const total = this.repository.run(runId).budget;
-    if (total.reportedInputTokens !== null && total.reportedOutputTokens !== null && total.reportedInputTokens + total.reportedOutputTokens > total.maxReportedTokens) throw new Error('Reported token budget exhausted after provider call');
   }
   private artifact(runId: string, kind: 'inventory' | 'diff' | 'tool-output' | 'git-status' | 'report', content: string, claim?: RunClaim, mediaType?: string) {
     const written = this.repository.artifacts.write(runId, kind, this.redactText(content), mediaType);
+    this.budgets.record(runId, 'disk_bytes', written.artifact.bytes, 'measured', { taskId: this.repository.run(runId).taskId });
     this.repository.database.transaction(() => { if (claim) this.repository.assertClaim(runId, claim); this.repository.saveArtifact(written.artifact); });
     return written.artifact;
   }

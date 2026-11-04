@@ -75,6 +75,31 @@ export const controlRequestSchema = z.object({
 }).strict();
 export type ControlRequest = z.infer<typeof controlRequestSchema>;
 
+export const increaseBudgetRequestSchema = z.object({
+  maxTurns: z.number().int().min(1).max(40).optional(),
+  maxToolCalls: z.number().int().min(1).max(100).optional(),
+  maxDurationMs: z.number().int().min(1000).max(3_600_000).optional(),
+  maxReportedTokens: z.number().int().min(1).max(2_000_000).optional(),
+  actorId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_.:@-]+$/),
+  reason: z.string().min(1).max(2000)
+}).strict();
+
+export const steerRequestSchema = z.object({
+  instruction: z.string().min(1).max(20_000),
+  actorId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_.:@-]+$/)
+}).strict();
+
+export const budgetStatusSchema = ok(z.object({
+  statuses: z.array(z.object({
+    dimension: z.enum(['turns', 'toolCalls', 'durationMs', 'reportedTokens', 'processes', 'diskBytes']),
+    used: z.number().nonnegative(), limit: z.number().nullable(), ratio: z.number().nullable(),
+    state: z.enum(['ok', 'warning', 'exhausted', 'unlimited'])
+  }).strict()),
+  costUsd: z.number().nullable(),
+  costKnown: z.boolean(),
+  costNote: z.string()
+}).strict());
+
 export const changeModeRequestSchema = z.object({
   mode: modeSchema,
   actorId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_.:@-]+$/),

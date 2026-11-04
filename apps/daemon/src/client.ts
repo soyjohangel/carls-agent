@@ -2,7 +2,7 @@ import { request as httpRequest, type IncomingMessage } from 'node:http';
 import type { z } from 'zod';
 import {
   API_VERSION, approvalListSchema, approvalResponseSchema, artifactListSchema, checkpointResponseSchema,
-  errorResponseSchema, eventsPageSchema, healthSchema, invocationListSchema, runListSchema, runResponseSchema, taskListSchema
+  budgetStatusSchema, errorResponseSchema, eventsPageSchema, healthSchema, invocationListSchema, runListSchema, runResponseSchema, taskListSchema
 } from '@carls/contracts/api';
 import type { Approval, CarlsEvent, Run } from '@carls/contracts';
 import type { ChangeModeRequest, ControlRequest, CreateRunRequest, ResolveApprovalRequest } from '@carls/contracts/api';
@@ -75,6 +75,9 @@ export class DaemonClient {
     });
   }
 
+  async budget(runId: string): Promise<z.infer<typeof budgetStatusSchema>['data']> { return (await this.call('GET', `/v1/runs/${runId}/budget`, budgetStatusSchema)).data; }
+  async increaseBudget(runId: string, body: { maxTurns?: number; maxToolCalls?: number; maxDurationMs?: number; maxReportedTokens?: number; actorId: string; reason: string }): Promise<Run> { return (await this.call('POST', `/v1/runs/${runId}/budget`, runResponseSchema, body)).data; }
+  async steer(runId: string, instruction: string, actorId: string): Promise<Run> { return (await this.call('POST', `/v1/runs/${runId}/steer`, runResponseSchema, { instruction, actorId })).data; }
   async tasks(): Promise<z.infer<typeof taskListSchema>['data']> { return (await this.call('GET', '/v1/tasks', taskListSchema)).data; }
   async health(): Promise<z.infer<typeof healthSchema>['data']> { return (await this.call('GET', '/v1/health', healthSchema)).data; }
   async createRun(request: CreateRunRequest): Promise<Run> { return (await this.call('POST', '/v1/runs', runResponseSchema, request)).data; }

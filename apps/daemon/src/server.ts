@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
-  API_VERSION, approvalIdParamSchema, artifactIdParamSchema, changeModeRequestSchema, controlRequestSchema,
+  API_VERSION, approvalIdParamSchema, artifactIdParamSchema, increaseBudgetRequestSchema, steerRequestSchema, changeModeRequestSchema, controlRequestSchema,
   createRunRequestSchema, eventsQuerySchema, resolveApprovalRequestSchema, runIdParamSchema
 } from '@carls/contracts/api';
 import type { CarlsEvent } from '@carls/contracts';
@@ -97,6 +97,16 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     return success(await runtime.resolveApproval(approvalId, body));
   });
 
+  app.get('/v1/runs/:runId/budget', request => success(runtime.budgetStatus(parse(runIdParamSchema, request.params).runId)));
+  app.post('/v1/runs/:runId/budget', (request) => {
+    const { runId } = parse(runIdParamSchema, request.params);
+    return success(runtime.increaseBudget(runId, parse(increaseBudgetRequestSchema, request.body)));
+  });
+  app.post('/v1/runs/:runId/steer', (request) => {
+    const { runId } = parse(runIdParamSchema, request.params);
+    const body = parse(steerRequestSchema, request.body);
+    return success(runtime.steer(runId, body.instruction, body.actorId));
+  });
   app.get('/v1/runs/:runId/invocations', request => success({ invocations: runtime.invocations(parse(runIdParamSchema, request.params).runId) }));
   app.get('/v1/runs/:runId/artifacts', request => success({ artifacts: runtime.artifacts(parse(runIdParamSchema, request.params).runId) }));
   app.get('/v1/runs/:runId/checkpoint', request => success(runtime.checkpoint(parse(runIdParamSchema, request.params).runId)));
