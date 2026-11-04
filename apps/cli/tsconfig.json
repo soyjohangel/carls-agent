@@ -12,13 +12,7 @@
       "path": "../../packages/contracts"
     },
     {
-      "path": "../../packages/core"
-    },
-    {
       "path": "../../packages/sdk"
-    },
-    {
-      "path": "../../packages/storage"
     },
     {
       "path": "../../packages/providers"
@@ -34,6 +28,9 @@
     },
     {
       "path": "../../packages/providers"
+    },
+    {
+      "path": "../daemon"
     }
   ]
 }

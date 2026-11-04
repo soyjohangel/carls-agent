@@ -67,6 +67,22 @@ node apps/cli/dist/main.js events <run-id> --follow --json
 node apps/cli/dist/main.js artifacts <run-id>
 ```
 
+## Daemon (subphase 2.1)
+The daemon owns the agent loop and every SQLite write. The CLI is a client and never opens the database.
+```bash
+node apps/cli/dist/main.js serve --workspace /path/to/project   # foreground daemon
+node apps/cli/dist/main.js run "objective" --workspace /path/to/project --detach
+carls attach <run-id>        # streams durable events; Ctrl-C detaches, does not cancel
+carls approvals              # resolve from any client
+carls cancel <run-id>        # cancellation is always explicit
+```
+Loopback bind only, mandatory local bearer token, no CORS. One daemon per state directory; a second start fails cleanly. A stale lock from a dead process is recovered using PID + start time + boot id.
+
+Real-process acceptance (no credentials needed, no live model contacted):
+```bash
+pnpm acceptance:daemon
+```
+
 ## Deterministic demo
 ```bash
 pnpm demo            # asserts invariants, prints evidence, writes nothing

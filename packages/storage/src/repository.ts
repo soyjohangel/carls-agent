@@ -40,6 +40,11 @@ export class Repository {
   runs(): Run[] { return (this.database.db.prepare('SELECT data FROM runs ORDER BY updated_at DESC').all() as { data: string }[]).map(r => runSchema.parse(JSON.parse(r.data))); }
   workspaceRoot(id: string): string { return (this.database.db.prepare('SELECT root FROM workspaces WHERE id=?').get(id) as { root: string }).root; }
   policy(id: string): PolicyRevision { return this.one('policy_revisions', id, policyRevisionSchema); }
+  savePolicy(runId: string, policy: PolicyRevision): void {
+    policyRevisionSchema.parse(policy);
+    this.database.db.prepare('INSERT INTO policy_revisions(id,run_id,data) VALUES (?,?,?) ON CONFLICT DO NOTHING').run(policy.id, runId, JSON.stringify(policy));
+  }
+  policies(runId: string): PolicyRevision[] { return this.rows('policy_revisions', runId, policyRevisionSchema); }
   task(runId: string): Task { return this.one('tasks', runId, taskSchema, 'run_id'); }
   saveRun(run: Run): void {
     runSchema.parse(run);

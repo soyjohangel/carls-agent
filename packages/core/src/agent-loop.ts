@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { realpathSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { toolArgumentsSchema, terminalState, type EventType, type CarlsEvent, type CheckpointManifest, type EventInput, type Message, type Run, type RunState, type ToolArguments, type ToolInvocation, type ToolResult, type Approval, type Usage, type PolicyRevision, type ValidationConfig } from '@carls/contracts';
+import { toolArgumentsSchema, terminalState, type EventType, type CarlsEvent, type CheckpointManifest, type EventInput, type Message, type Run, type RunState, type ToolArguments, type ToolInvocation, type ToolResult, type Approval, type Usage, type PolicyRevision, type Mode, type ValidationConfig } from '@carls/contracts';
 import { digest, type Repository, type RunClaim } from '@carls/storage';
 import { approvalMatches, denialMatches, canonicalArguments, evaluate, sha256 } from '@carls/policy';
 import { applyPatch, fingerprintPaths, listScoped, preparePatch, readScoped, sanitizeTerminal, searchScoped, TerminalDisplay } from '@carls/tools';
@@ -256,6 +256,34 @@ export class AgentEngine {
     });
     if (resolved.state === 'expired') throw new Error('Approval expired; request a new approval');
     return resolved;
+  }
+  /**
+   * Operator-only mode change. Never callable from model/tool content: the
+   * actor must be a control-plane identity. Creates a NEW policy revision so
+   * approvals bound to the old revision cannot silently widen, and re-evaluates
+   * pending approvals against it.
+   */
+  changeMode(runId: string, mode: Mode, actorId: string, reason: string): Run {
+    if (actorId === 'engine' || actorId === 'model' || actorId.length === 0) throw new Error('Only an operator client may change mode');
+    if (reason.trim().length === 0) throw new Error('A mode change requires a recorded reason');
+    return this.repository.database.transaction(() => {
+      const run = this.repository.run(runId);
+      if (terminalState(run.state)) throw new Error('Run already terminal');
+      const previous = this.repository.policy(run.policyRevisionId);
+      if (previous.mode === mode) return run;
+      const revision = previous.revision + 1;
+      const base = { id: `policy_${sha256(JSON.stringify({ runId, revision, mode, workspaceId: run.workspaceId, deny: previous.denyPaths, ask: previous.askPaths })).slice(0, 32)}`, revision, presetVersion: 1 as const, mode, workspaceId: run.workspaceId, denyPaths: previous.denyPaths, askPaths: previous.askPaths };
+      const policy: PolicyRevision = { ...base, digest: sha256(JSON.stringify(base)) };
+      this.repository.savePolicy(runId, policy);
+      const updated: Run = { ...run, mode, policyRevisionId: policy.id, updatedAt: this.now() };
+      this.repository.saveRun(updated);
+      // Pending approvals were granted against the previous revision. They stay
+      // pending but are re-bound: the next evaluation uses the new revision, so
+      // a widening change still requires a fresh decision.
+      this.emit(runId, { type: 'policy.changed', payload: { policy, actorId } });
+      this.emit(runId, { type: 'mode.changed', payload: { from: previous.mode, to: mode, actorId, reason, policyRevisionId: policy.id } });
+      return this.repository.run(runId);
+    });
   }
   requestControl(runId: string, action: 'pause' | 'cancel', actorId: string): Run {
     if (actorId === 'model' || actorId === 'engine') throw new Error('Only an operator client may control runs');

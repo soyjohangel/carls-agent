@@ -95,6 +95,7 @@ export const eventSchema = z.discriminatedUnion('type', [
   z.object({ ...envelope, type: z.literal('artifact.created'), payload: z.object({ artifact: artifactSchema }).strict() }).strict(),
   z.object({ ...envelope, type: z.literal('budget.updated'), payload: z.object({ budget: budgetSchema }).strict() }).strict(),
   z.object({ ...envelope, type: z.literal('policy.changed'), payload: z.object({ policy: policyRevisionSchema, actorId: z.string() }).strict() }).strict(),
+  z.object({ ...envelope, type: z.literal('mode.changed'), payload: z.object({ from: modeSchema, to: modeSchema, actorId: z.string(), reason: z.string().max(2000), policyRevisionId: idSchema }).strict() }).strict(),
   z.object({ ...envelope, type: z.literal('control.requested'), payload: z.object({ action: z.enum(['pause', 'cancel']), actorId: z.string() }).strict() }).strict(),
   z.object({ ...envelope, type: z.literal('provider.failed'), payload: reason }).strict(),
   z.object({ ...envelope, type: z.literal('provider.completed'), payload: z.object({ model: z.string().min(1).max(200), finishReason: z.string().min(1).max(100), usage: usageSchema }).strict() }).strict(),

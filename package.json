@@ -1,6 +1,6 @@
 {
   "name": "carls-agent",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.16.1",
@@ -21,25 +21,28 @@
     "carls": "node apps/cli/dist/main.js",
     "runtime:check": "node scripts/check-runtime.mjs",
     "verify:clean": "bash scripts/verify-clean.sh",
-    "test:live": "tsc -b && vitest run --config vitest.live.config.ts"
+    "test:live": "tsc -b && vitest run --config vitest.live.config.ts",
+    "acceptance:daemon": "pnpm build && node scripts/acceptance-daemon.mjs"
   },
   "devDependencies": {
+    "@carls/contracts": "workspace:*",
+    "@carls/core": "workspace:*",
+    "@carls/design": "workspace:*",
+    "@carls/policy": "workspace:*",
+    "@carls/providers": "workspace:*",
+    "@carls/sandbox": "workspace:*",
+    "@carls/sdk": "workspace:*",
+    "@carls/storage": "workspace:*",
+    "@carls/tools": "workspace:*",
     "@eslint/js": "9.39.5",
     "@types/node": "24.19.2",
+    "diff": "9.0.0",
     "eslint": "9.39.5",
+    "fastify": "^5.12.8",
     "typescript": "5.9.3",
     "typescript-eslint": "8.72.1",
     "vitest": "4.1.0",
-    "@carls/contracts": "workspace:*",
-    "@carls/core": "workspace:*",
-    "@carls/storage": "workspace:*",
-    "@carls/policy": "workspace:*",
-    "@carls/providers": "workspace:*",
-    "@carls/tools": "workspace:*",
-    "@carls/sandbox": "workspace:*",
-    "@carls/sdk": "workspace:*",
-    "@carls/design": "workspace:*",
     "zod": "4.6.7",
-    "diff": "9.0.0"
+    "@carls/daemon": "workspace:*"
   }
 }
