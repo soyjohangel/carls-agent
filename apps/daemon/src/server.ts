@@ -3,7 +3,8 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import { z } from 'zod';
 import {
   API_VERSION, approvalIdParamSchema, artifactIdParamSchema, increaseBudgetRequestSchema, steerRequestSchema, changeModeRequestSchema, controlRequestSchema,
-  createRunRequestSchema, eventsQuerySchema, resolveApprovalRequestSchema, runIdParamSchema
+  createRunRequestSchema, eventsQuerySchema, resolveApprovalRequestSchema, runIdParamSchema,
+  startCampaignRequestSchema, campaignControlRequestSchema, campaignBudgetRequestSchema, campaignIdParamSchema
 } from '@carls/contracts/api';
 import type { CarlsEvent } from '@carls/contracts';
 import type { DaemonRuntime } from './runtime.js';
@@ -53,6 +54,32 @@ export function buildServer(options: ServerOptions): FastifyInstance {
 
   app.get('/v1/health', () => success(runtime.health()));
   app.get('/v1/tasks', () => success(runtime.taskQueue()));
+
+  // ---- Campaigns: same bearer auth, same strict validation, no new trust path ----
+  app.post('/v1/campaigns', (request) => {
+    const body = parse(startCampaignRequestSchema, request.body);
+    return success(runtime.startCampaign({
+      objective: body.objective, mode: body.mode,
+      ...(body.budget === undefined ? {} : { budget: body.budget }),
+      ...(body.workerLimit === undefined ? {} : { workerLimit: body.workerLimit })
+    }));
+  });
+  app.get('/v1/campaigns', () => success({ campaigns: runtime.campaignList() }));
+  app.get('/v1/campaigns/:campaignId', request => success(runtime.campaignStatus(parse(campaignIdParamSchema, request.params).campaignId)));
+  app.get('/v1/campaigns/:campaignId/tasks', request => success({ tasks: runtime.campaignTasks(parse(campaignIdParamSchema, request.params).campaignId) }));
+  app.post('/v1/campaigns/:campaignId/control', (request) => {
+    const { campaignId } = parse(campaignIdParamSchema, request.params);
+    const body = parse(campaignControlRequestSchema, request.body);
+    if (body.action === 'pause') return success(runtime.pauseCampaign(campaignId, `${body.reason} (by ${body.actorId})`));
+    if (body.action === 'cancel') return success(runtime.cancelCampaign(campaignId, `${body.reason} (by ${body.actorId})`));
+    return success(runtime.resumeCampaign(campaignId));
+  });
+  app.post('/v1/campaigns/:campaignId/budget', (request) => {
+    const { campaignId } = parse(campaignIdParamSchema, request.params);
+    const { actorId, reason, ...changes } = parse(campaignBudgetRequestSchema, request.body);
+    return success(runtime.increaseCampaignBudget(campaignId, changes, actorId, reason));
+  });
+
 
   app.post('/v1/runs', async (request, reply) => {
     const body = parse(createRunRequestSchema, request.body);

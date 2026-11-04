@@ -11,7 +11,7 @@
     "build": "tsc -b && node scripts/copy-assets.mjs",
     "typecheck": "tsc -b --pretty false && tsc -p tsconfig.test.json --pretty false",
     "lint": "tsc -b && eslint . --max-warnings=0",
-    "test": "tsc -b && vitest run",
+    "test": "node scripts/with-gate-lock.mjs test -- bash scripts/run-tests.sh",
     "test:watch": "tsc -b && vitest",
     "verify": "pnpm runtime:check && pnpm build && pnpm lint && pnpm typecheck && pnpm test && pnpm smoke",
     "smoke": "pnpm build && node scripts/smoke.mjs",
@@ -27,7 +27,7 @@
     "acceptance:effects": "node scripts/acceptance-effects.mjs",
     "acceptance:modes": "node scripts/acceptance-modes.mjs",
     "acceptance:budgets": "node scripts/acceptance-budgets.mjs",
-    "acceptance:all": "pnpm acceptance:daemon && pnpm acceptance:processes && pnpm acceptance:effects && pnpm acceptance:modes && pnpm acceptance:budgets",
+    "acceptance:all": "node scripts/with-gate-lock.mjs acceptance-all -- bash scripts/acceptance-all.sh",
     "soak": "node scripts/soak.mjs"
   },
   "devDependencies": {

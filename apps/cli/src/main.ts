@@ -32,6 +32,11 @@ Usage:
   carls budget <run-id>                 Show budget usage, cost and limits
   carls budget <run-id> --max-tools N --reason TEXT   Raise a limit and resume
   carls steer <run-id> <instruction>    Add guidance WITHOUT cancelling
+  carls campaign start <objective> --mode MODE [--budget N]
+                                        Plan and run a campaign (max 3 specialists)
+  carls campaign status [id]            carls campaign tasks <id>
+  carls campaign pause|resume|cancel <id> --reason TEXT
+                                        --budget N on a campaign caps TOOL CALLS
   carls artifacts <run-id>              carls artifact <artifact-id>
   carls providers                       carls models
   carls doctor                          carls schema [config|tools|api]
@@ -258,6 +263,38 @@ export async function main(argv = process.argv.slice(2), io: CliIo = { stdout: s
       // the run alive. Cancel remains a separate explicit command.
       output(await client.steer(required(positionals[1], 'run-id'), required(positionals[2], 'instruction'), actor()));
       return 0;
+    }
+
+
+    if (command === 'campaign') {
+      const sub = required(positionals[1], 'campaign subcommand (start|status|tasks|pause|resume|cancel)');
+      if (sub === 'start') {
+        const objective = required(positionals[2], 'objective');
+        const mode = (values.mode ?? 'ask') as Mode;
+        const budget: { maxToolCalls?: number; maxTokens?: number; maxWallMs?: number } = {};
+        // On a campaign, --budget caps aggregate TOOL CALLS (not tokens); tokens
+        // and wall time have their own explicit flags to avoid a silent mismatch.
+        if (values.budget !== undefined) budget.maxToolCalls = positive(values.budget, '--budget')!;
+        if (values['max-tokens'] !== undefined) budget.maxTokens = positive(values['max-tokens'], '--max-tokens')!;
+        if (values['max-duration-ms'] !== undefined) budget.maxWallMs = positive(values['max-duration-ms'], '--max-duration-ms')!;
+        const started = await client.startCampaign({ objective, mode, ...(Object.keys(budget).length === 0 ? {} : { budget }) });
+        const view = await client.campaign(started.campaignId);
+        output({ ...started, executionBlocked: view.executionBlocked, executionBlockedReason: view.executionBlockedReason });
+        return 0;
+      }
+      if (sub === 'status') {
+        if (positionals[2] === undefined) { output({ campaigns: await client.campaigns() }); return 0; }
+        output(await client.campaign(positionals[2]));
+        return 0;
+      }
+      if (sub === 'tasks') { output({ tasks: await client.campaignTasks(required(positionals[2], 'campaign-id')) }); return 0; }
+      if (sub === 'pause' || sub === 'resume' || sub === 'cancel') {
+        const id = required(positionals[2], 'campaign-id');
+        const reason = values.reason ?? (sub === 'resume' ? 'operator resume' : `operator ${sub}`);
+        output(await client.campaignControl(id, { action: sub, actorId: actor(), reason }));
+        return 0;
+      }
+      throw new Error(`Unknown campaign subcommand: ${sub}`);
     }
 
     if (command === 'events' || command === 'attach') {

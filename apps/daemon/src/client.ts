@@ -2,9 +2,10 @@ import { request as httpRequest, type IncomingMessage } from 'node:http';
 import type { z } from 'zod';
 import {
   API_VERSION, approvalListSchema, approvalResponseSchema, artifactListSchema, checkpointResponseSchema,
-  budgetStatusSchema, errorResponseSchema, eventsPageSchema, healthSchema, invocationListSchema, runListSchema, runResponseSchema, taskListSchema
+  budgetStatusSchema, errorResponseSchema, eventsPageSchema, healthSchema, invocationListSchema, runListSchema, runResponseSchema, taskListSchema,
+  campaignStartedSchema, campaignListSchema, campaignResponseSchema, campaignTaskListSchema
 } from '@carls/contracts/api';
-import type { Approval, CarlsEvent, Run } from '@carls/contracts';
+import type { Approval, CarlsEvent, Run, Mode } from '@carls/contracts';
 import type { ChangeModeRequest, ControlRequest, CreateRunRequest, ResolveApprovalRequest } from '@carls/contracts/api';
 import { readEndpoint, type Endpoint } from './endpoint.js';
 import { bootId, processAlive } from '@carls/tools';
@@ -78,6 +79,18 @@ export class DaemonClient {
   async budget(runId: string): Promise<z.infer<typeof budgetStatusSchema>['data']> { return (await this.call('GET', `/v1/runs/${runId}/budget`, budgetStatusSchema)).data; }
   async increaseBudget(runId: string, body: { maxTurns?: number; maxToolCalls?: number; maxDurationMs?: number; maxReportedTokens?: number; actorId: string; reason: string }): Promise<Run> { return (await this.call('POST', `/v1/runs/${runId}/budget`, runResponseSchema, body)).data; }
   async steer(runId: string, instruction: string, actorId: string): Promise<Run> { return (await this.call('POST', `/v1/runs/${runId}/steer`, runResponseSchema, { instruction, actorId })).data; }
+  async startCampaign(body: { objective: string; mode: Mode; budget?: { maxToolCalls?: number; maxTokens?: number; maxWallMs?: number }; workerLimit?: number }): Promise<z.infer<typeof campaignStartedSchema>['data']> {
+    return (await this.call('POST', '/v1/campaigns', campaignStartedSchema, body)).data;
+  }
+  async campaigns(): Promise<z.infer<typeof campaignListSchema>['data']['campaigns']> { return (await this.call('GET', '/v1/campaigns', campaignListSchema)).data.campaigns; }
+  async campaign(campaignId: string): Promise<z.infer<typeof campaignResponseSchema>['data']> { return (await this.call('GET', `/v1/campaigns/${encodeURIComponent(campaignId)}`, campaignResponseSchema)).data; }
+  async campaignTasks(campaignId: string): Promise<z.infer<typeof campaignTaskListSchema>['data']['tasks']> { return (await this.call('GET', `/v1/campaigns/${encodeURIComponent(campaignId)}/tasks`, campaignTaskListSchema)).data.tasks; }
+  async campaignControl(campaignId: string, body: { action: 'pause' | 'resume' | 'cancel'; actorId: string; reason: string }): Promise<z.infer<typeof campaignResponseSchema>['data']> {
+    return (await this.call('POST', `/v1/campaigns/${encodeURIComponent(campaignId)}/control`, campaignResponseSchema, body)).data;
+  }
+  async campaignBudget(campaignId: string, body: { maxToolCalls?: number; maxTokens?: number; maxWallMs?: number; actorId: string; reason: string }): Promise<z.infer<typeof campaignResponseSchema>['data']> {
+    return (await this.call('POST', `/v1/campaigns/${encodeURIComponent(campaignId)}/budget`, campaignResponseSchema, body)).data;
+  }
   async tasks(): Promise<z.infer<typeof taskListSchema>['data']> { return (await this.call('GET', '/v1/tasks', taskListSchema)).data; }
   async health(): Promise<z.infer<typeof healthSchema>['data']> { return (await this.call('GET', '/v1/health', healthSchema)).data; }
   async createRun(request: CreateRunRequest): Promise<Run> { return (await this.call('POST', '/v1/runs', runResponseSchema, request)).data; }

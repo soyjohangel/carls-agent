@@ -14,6 +14,13 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
+# Heavy gate: never overlap a soak. Re-entrant via CARLS_GATE_LOCK_HELD so the
+# nested gates this script runs do not deadlock against it.
+if [[ "${CARLS_GATE_LOCK_HELD:-0}" != "1" ]]; then
+  export CARLS_GATE_LOCK_HELD=1
+  exec node "$repo_root/scripts/with-gate-lock.mjs" verify-clean -- bash "${BASH_SOURCE[0]}" "$@"
+fi
+
 keep=0
 log_dir="$repo_root/verification-output"
 while [ $# -gt 0 ]; do

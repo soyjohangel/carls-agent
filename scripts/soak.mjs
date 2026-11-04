@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, statSync, 
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { acquireGateLock, checkHostIdle, classifySoak, hostMetrics } from './lib/gate-lock.mjs';
 
 // Bounded soak. This measures REPEATED run churn against one long-lived daemon:
 // many create/attach/resolve cycles, watching for leaks (RSS, fds, event rows,
@@ -11,7 +12,14 @@ import { fileURLToPath } from 'node:url';
 // It does NOT prove multi-day endurance. The duration and sample count are
 // printed and must be quoted verbatim in any claim.
 //
-// Usage: node scripts/soak.mjs [--minutes 10]
+// The run is only trustworthy on a quiet host. This harness therefore:
+//   1. refuses to start unless the host is idle (load and available memory);
+//   2. holds the exclusive host lock, so heavy gates cannot overlap it;
+//   3. detects stalls and classifies the measurement VALID or INVALID;
+//   4. persists that verdict to --result so it cannot be quietly reinterpreted.
+//
+// Usage: node scripts/soak.mjs [--minutes 10] [--result FILE]
+//                             [--min-available-mib N] [--max-load-per-cpu N]
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const node = process.execPath;
@@ -20,6 +28,26 @@ const args = process.argv.slice(2);
 const minutesIndex = args.indexOf('--minutes');
 const minutes = minutesIndex >= 0 ? Number(args[minutesIndex + 1]) : 10;
 if (!Number.isFinite(minutes) || minutes <= 0 || minutes > 180) throw new Error('--minutes must be in (0, 180]');
+
+function option(name, fallback) { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; }
+const resultPath = option('--result', join(tmpdir(), 'carls-soak-result.json'));
+const idleLimits = {
+  minAvailableMiB: Number(option('--min-available-mib', '700')),
+  maxLoadPerCpu: Number(option('--max-load-per-cpu', '0.5'))
+};
+
+const precondition = checkHostIdle(idleLimits);
+if (!precondition.idle) {
+  const refusal = {
+    validity: 'INVALID', measurementValidity: 'INVALID', outcome: 'NOT_RUN',
+    invalidReasons: precondition.reasons, precondition, startedAt: new Date().toISOString(), durationS: 0
+  };
+  writeFileSync(resultPath, JSON.stringify(refusal, null, 2));
+  process.stderr.write(`SOAK REFUSED: host is not idle.\n  - ${precondition.reasons.join('\n  - ')}\nVerdict written to ${resultPath}\n`);
+  process.exit(2);
+}
+const releaseGateLock = acquireGateLock(`soak:${String(minutes)}min`);
+process.stdout.write(`host precondition OK: ${JSON.stringify(precondition.metrics)}\n`);
 
 const root = mkdtempSync(join(tmpdir(), 'carls-soak-'));
 const workspace = join(root, 'project');
@@ -129,8 +157,28 @@ try {
   process.stdout.write(`fd_growth       : ${fdGrowth}\n`);
   process.stdout.write(`state_bytes     : ${last?.stateBytes}\n`);
   process.stdout.write(`daemon_alive    : ${daemon.exitCode === null}\n`);
+  const verdict = classifySoak({ durationS, samples, failures, precondition });
+  const record = {
+    ...verdict,
+    startedAt: new Date(started).toISOString(),
+    durationS, iterations, failures, runsCreated: runs, samples: samples.length,
+    rssFirstKb: first?.rssKb ?? null, rssLastKb: last?.rssKb ?? null, rssGrowthKb,
+    fdFirst: first?.fds ?? null, fdLast: last?.fds ?? null, fdGrowth,
+    stateBytes: last?.stateBytes ?? null,
+    daemonAlive: daemon.exitCode === null,
+    precondition, hostAtEnd: hostMetrics(),
+    note: 'A bounded soak does NOT demonstrate multi-day endurance. Throughput from an INVALID run must not be quoted.'
+  };
+  if (daemon.exitCode !== null) { record.validity = 'INVALID'; record.invalidReasons.push('daemon exited during the soak'); }
+  writeFileSync(resultPath, JSON.stringify(record, null, 2));
+  process.stdout.write(`measurement     : ${record.measurementValidity}\n`);
+  process.stdout.write(`outcome         : ${record.outcome}\n`);
+  process.stdout.write(`VALIDITY        : ${record.validity}\n`);
+  process.stdout.write(`stalled_seconds : ${verdict.stall.stalledSeconds} (${(verdict.stall.stallFraction * 100).toFixed(1)}% in ${verdict.stall.count} gaps)\n`);
+  for (const reason of record.invalidReasons) process.stdout.write(`  invalid because: ${reason}\n`);
+  process.stdout.write(`result_file     : ${resultPath}\n`);
   process.stdout.write('NOTE: a bounded soak does NOT demonstrate multi-day endurance.\n');
-  if (failures > 0 || daemon.exitCode !== null) process.exitCode = 1;
+  if (record.validity !== 'VALID') process.exitCode = 1;
 } catch (error) {
   process.stdout.write(`\nSOAK ERROR: ${error.stack ?? error.message}\n`);
   if (daemonLog) process.stdout.write(`--- daemon log ---\n${daemonLog.slice(-2000)}\n--- end ---\n`);
@@ -142,4 +190,5 @@ try {
     try { daemon.kill('SIGKILL'); } catch { /* gone */ }
   }
   rmSync(root, { recursive: true, force: true });
+  releaseGateLock();
 }
