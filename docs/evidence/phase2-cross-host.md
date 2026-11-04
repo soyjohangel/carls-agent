@@ -114,6 +114,49 @@ Raw log: `docs/evidence/phase2-cross-host-remote.log`.
 require real sandboxed execution and would be meaningless there. Their evidence
 remains Host A only (28 and 19 checks respectively).
 
+## Soak on Host B — 15 minutes
+
+Raw log: `docs/evidence/phase2-cross-host-remote.log`.
+
+```
+duration_s      : 900
+iterations      : 3198
+failures        : 0
+runs_created    : 3198
+samples         : 319
+rss_first_kb    : 119720
+rss_last_kb     : 139144
+rss_growth_kb   : 19424
+fd_first        : 27
+fd_last         : 28
+fd_growth       : 1
+state_bytes     : 79665671
+daemon_alive    : true
+```
+
+Interpretation of the two numbers that could look like leaks:
+
+- **`fd_growth: 1` is a baseline artifact, not a leak.** The descriptor count was
+  27 in the very first sample (iteration 10) and **28 in all 318 remaining
+  samples** through iteration 3190. Distribution: `{27: 1, 28: 318}`.
+- **RSS peaked at 243 464 kB mid-run and ended at 139 144 kB**, i.e. below the
+  peak and only 19 MB above the first sample. Garbage collection reclaimed;
+  this is not monotonic growth.
+
+Throughput comparison, same harness, same pinned runtime:
+
+| | Host A | Host B |
+|---|---|---|
+| Duration | 600 s | 900 s |
+| Iterations | 1776 | 3198 |
+| Iterations/s | ~2.96 | ~3.55 |
+| Failures | 0 | 0 |
+| Descriptor growth | 0 | 0 (after baseline) |
+| Daemon alive at end | yes | yes |
+
+**Neither soak demonstrates multi-day endurance.** They are 10- and 15-minute
+bounded measurements on two hosts.
+
 ## Interpretation, stated plainly
 
 - The daemon, queue, leases, effect journal, modes, approvals, budgets and SSE

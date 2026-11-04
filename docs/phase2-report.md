@@ -157,7 +157,9 @@ Method: repeated create → attach → abort-stream → status → health agains
 
 Reading: **0 failures over 1776 cycles, 0 descriptor growth, RSS plateaued** (growth is front-loaded; samples from iteration ~690 onward are flat at ~169 MB). State size grows linearly because every run persists events and artifacts — expected, and a retention policy is future work.
 
-**A 10-minute soak does not demonstrate multi-day endurance.** No claim of "supports days" is made.
+A second, longer soak ran on the larger host (Host B, §6): **900 s, 3198 iterations, 0 failures**, descriptors stable at 28 for 318 of 319 samples, RSS peaking at 243 MB and ending at 139 MB (GC reclaimed). Throughput was ~3.55 iterations/s versus ~2.96 on Host A. Raw log: `docs/evidence/phase2-cross-host-remote.log`.
+
+**Neither the 10-minute nor the 15-minute soak demonstrates multi-day endurance.** No claim of "supports days" is made.
 
 ---
 
@@ -173,6 +175,8 @@ Phase 2 delivery was repeated on a second, larger host to test portability.
 | bubblewrap | 0.12.0 | 0.12.0 |
 | **Real isolation** | **Works** | **Not possible** |
 | Tests | **134 passed** | **127 passed, 7 skipped, 0 failed** |
+| Real-process acceptance | 124 checks, 0 failures | 77 checks, 0 failures (isolation-free suites only) |
+| Soak | 600 s / 1776 iterations / 0 failures | 900 s / 3198 iterations / 0 failures |
 
 ### The defect
 
@@ -306,5 +310,6 @@ docs/evidence/phase2-2.4-effects.md                  + acceptance log
 docs/evidence/phase2-2.5-modes.md                    + acceptance log
 docs/evidence/phase2-2.6-budgets.md                  + acceptance log
 docs/evidence/phase2-cross-host.md                   second-environment results
+docs/evidence/phase2-cross-host-remote.log           Host B acceptance + 15-min soak
 docs/evidence/github-ci-status.json                  Actions disabled (HTTP 422)
 ```
