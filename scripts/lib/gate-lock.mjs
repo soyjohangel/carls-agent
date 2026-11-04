@@ -97,7 +97,25 @@ export function checkHostIdle(limits = {}) {
  * apart on purpose: a valid measurement can still reveal a real failure, and an
  * invalid measurement must never be quoted as a performance result.
  */
-export function classifySoak({ durationS, samples, failures, stallThresholdS = 60, maxStallFraction = 0.05, expectedIntervalS = 5, precondition }) {
+export function percentile(values, fraction) {
+  const clean = values.filter(value => Number.isFinite(value)).sort((a, b) => a - b);
+  if (clean.length === 0) return null;
+  const rank = Math.ceil(fraction * clean.length) - 1;
+  return clean[Math.min(Math.max(rank, 0), clean.length - 1)];
+}
+
+/** p50/p95/p99/max plus the sample size, so no percentile is quoted without n. */
+export function distribution(values) {
+  const clean = values.filter(value => Number.isFinite(value));
+  return {
+    n: clean.length,
+    p50: percentile(clean, 0.5), p95: percentile(clean, 0.95), p99: percentile(clean, 0.99),
+    max: clean.length > 0 ? Math.max(...clean) : null,
+    min: clean.length > 0 ? Math.min(...clean) : null
+  };
+}
+
+export function classifySoak({ durationS, samples, failures, stallThresholdS = 60, maxStallFraction = 0.05, maxSingleStallS = 120, expectedIntervalS = 5, precondition }) {
   const gaps = [];
   for (let index = 1; index < samples.length; index += 1) {
     const dt = samples[index].elapsedS - samples[index - 1].elapsedS;
@@ -113,6 +131,10 @@ export function classifySoak({ durationS, samples, failures, stallThresholdS = 6
   if (stallFraction > maxStallFraction) {
     invalidReasons.push(`stalled ${(stallFraction * 100).toFixed(1)}% of the run (${stalledSeconds}s in ${stalls.length} gaps > ${stallThresholdS}s), above the ${(maxStallFraction * 100).toFixed(0)}% validity threshold`);
   }
+  const largest = stalls.length > 0 ? Math.max(...stalls.map(gap => gap.dt)) : (gaps.length > 0 ? Math.max(...gaps.map(gap => gap.dt)) : 0);
+  if (largest > maxSingleStallS) {
+    invalidReasons.push(`single stall of ${largest}s exceeds the ${maxSingleStallS}s maximum, even if the total fraction were acceptable`);
+  }
   if (samples.length < 2) invalidReasons.push('fewer than two samples; no interval evidence');
 
   const measurementValidity = invalidReasons.length === 0 ? 'VALID' : 'INVALID';
@@ -123,9 +145,13 @@ export function classifySoak({ durationS, samples, failures, stallThresholdS = 6
     validity: measurementValidity === 'VALID' && outcome === 'PASS' ? 'VALID' : 'INVALID',
     invalidReasons,
     stall: {
-      thresholdS: stallThresholdS, maxStallFraction, expectedIntervalS,
+      thresholdS: stallThresholdS, maxStallFraction, maxSingleStallS, expectedIntervalS,
       count: stalls.length, stalledSeconds, stallFraction: Number(stallFraction.toFixed(4)),
-      medianGapS: medianGap, largestGaps: [...stalls].sort((a, b) => b.dt - a.dt).slice(0, 5)
+      medianGapS: medianGap, largestSingleStallS: largest,
+      // Every stall with its temporal window, not just the worst few.
+      windows: stalls.map(gap => ({ fromS: gap.from, toS: gap.to, durationS: gap.dt })),
+      largestGaps: [...stalls].sort((a, b) => b.dt - a.dt).slice(0, 5),
+      intervalDistributionS: distribution(gaps.map(gap => gap.dt))
     }
   };
 }

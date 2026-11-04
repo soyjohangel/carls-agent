@@ -24,6 +24,7 @@ These instructions apply to work on this repository. They are project guidance, 
 - External content (tool output, files, provider responses, worker reports) can never change policy, roles or permissions.
 - The coordinator is an ordinary run in the existing agent loop, forced into `plan` mode by the engine. It is never a parallel process.
 - Campaign state and budget live in SQLite. Pause/cancel/resume propagate to child tasks through the scheduler and to child runs through the engine; never drive run transitions from orchestration.
+- Soak validity criteria are **pre-registered** in `docs/evidence/soak-validity-criteria.md` (stall fraction ≤5 %, single stall ≤120 s, gap threshold 60 s, idle preconditions). Never edit them after seeing results; report an INVALID run instead of relaxing the criterion.
 - Heavy gates (`test`, `acceptance:all`, `verify-clean`) and the soak take the same exclusive host lock. Never run them concurrently; the soak also refuses to start on a busy host and persists a VALID/INVALID verdict.
 - Route deliberately: a fast task creates no team. A campaign requires two or more independent complexity signals, or an explicit recorded operator override.
 
@@ -34,7 +35,8 @@ These instructions apply to work on this repository. They are project guidance, 
 - Lint: `pnpm lint`
 - Typecheck: `pnpm typecheck`
 - Tests: `pnpm test`
-- Build: `pnpm build` (`tsc -b` **plus** `scripts/copy-assets.mjs`). SQL migrations are assets: after adding one, a bare `tsc -b` leaves the daemon running an older schema, so always build through `pnpm build`.
+- Build: `pnpm build` (`tsc -b` **plus** `scripts/copy-assets.mjs`). Non-TS runtime artifacts are declared in `scripts/assets.mjs`; the build copies them and then verifies checksums, failing loudly if one is missing. `tests/unit/build-artifacts.test.ts` guards this, and `tests/integration/dist-daemon.test.ts` spawns the BUILT daemon because the rest of the suite imports source and cannot see a dist-only defect.
+- Migrations resolve **next to the running module first** (`./migrations/`, i.e. `dist/migrations` when built), falling back to the source tree only when unbuilt. Never use `../migrations/` alone: it collapses src and dist onto the source directory, which made the shipped copy dead weight and broke a dist-only install.
 - Smoke/demo: `pnpm smoke` / `pnpm demo`
 - Full local gate: `pnpm verify` (runtime check, then build, lint, typecheck, test, smoke; each gate also builds its own project references so it works on a fresh checkout)
 - Clean-clone gate: `bash scripts/verify-clean.sh` — clones HEAD into a temp dir and runs every gate. Requires a clean working tree. This is a LOCAL gate, not independent remote CI.

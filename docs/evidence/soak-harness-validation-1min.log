@@ -1,0 +1,48 @@
+host precondition OK: {"cpuCount":2,"load1":0.58,"loadPerCpu":0.29,"totalMiB":1983,"availableMiB":1325}
+soak started: duration_target=1min daemon_pid=50704
+sample {"iteration":10,"elapsedS":3,"at":"2026-11-04T21:45:13.203Z","rssKb":117784,"fds":27,"stateBytes":1594505,"failures":0,"eventLatencyP50Ms":43}
+sample {"iteration":20,"elapsedS":6,"at":"2026-11-04T21:45:16.160Z","rssKb":125992,"fds":27,"stateBytes":1867125,"failures":0,"eventLatencyP50Ms":42}
+sample {"iteration":30,"elapsedS":9,"at":"2026-11-04T21:45:19.070Z","rssKb":126848,"fds":27,"stateBytes":2082401,"failures":0,"eventLatencyP50Ms":40}
+sample {"iteration":40,"elapsedS":12,"at":"2026-11-04T21:45:22.000Z","rssKb":127540,"fds":28,"stateBytes":2355165,"failures":0,"eventLatencyP50Ms":40}
+sample {"iteration":50,"elapsedS":15,"at":"2026-11-04T21:45:24.914Z","rssKb":127932,"fds":28,"stateBytes":2627785,"failures":0,"eventLatencyP50Ms":38}
+sample {"iteration":60,"elapsedS":18,"at":"2026-11-04T21:45:27.811Z","rssKb":128148,"fds":28,"stateBytes":2867853,"failures":0,"eventLatencyP50Ms":38}
+sample {"iteration":70,"elapsedS":21,"at":"2026-11-04T21:45:30.725Z","rssKb":129064,"fds":28,"stateBytes":3111801,"failures":0,"eventLatencyP50Ms":37}
+sample {"iteration":80,"elapsedS":24,"at":"2026-11-04T21:45:33.628Z","rssKb":132148,"fds":28,"stateBytes":3347557,"failures":0,"eventLatencyP50Ms":37}
+sample {"iteration":90,"elapsedS":27,"at":"2026-11-04T21:45:36.557Z","rssKb":133764,"fds":28,"stateBytes":3579217,"failures":0,"eventLatencyP50Ms":37}
+sample {"iteration":100,"elapsedS":29,"at":"2026-11-04T21:45:39.450Z","rssKb":134404,"fds":28,"stateBytes":3888704,"failures":0,"eventLatencyP50Ms":37}
+sample {"iteration":110,"elapsedS":32,"at":"2026-11-04T21:45:42.363Z","rssKb":134872,"fds":28,"stateBytes":4136778,"failures":0,"eventLatencyP50Ms":37}
+sample {"iteration":120,"elapsedS":35,"at":"2026-11-04T21:45:45.266Z","rssKb":134880,"fds":28,"stateBytes":4352084,"failures":0,"eventLatencyP50Ms":37}
+sample {"iteration":130,"elapsedS":38,"at":"2026-11-04T21:45:48.234Z","rssKb":135216,"fds":28,"stateBytes":4600158,"failures":0,"eventLatencyP50Ms":37}
+sample {"iteration":140,"elapsedS":41,"at":"2026-11-04T21:45:51.151Z","rssKb":135248,"fds":28,"stateBytes":4844136,"failures":0,"eventLatencyP50Ms":37}
+sample {"iteration":150,"elapsedS":44,"at":"2026-11-04T21:45:54.046Z","rssKb":134952,"fds":28,"stateBytes":5084018,"failures":0,"eventLatencyP50Ms":37}
+sample {"iteration":160,"elapsedS":47,"at":"2026-11-04T21:45:56.959Z","rssKb":135004,"fds":28,"stateBytes":5323900,"failures":0,"eventLatencyP50Ms":37}
+sample {"iteration":170,"elapsedS":50,"at":"2026-11-04T21:45:59.856Z","rssKb":135092,"fds":28,"stateBytes":5535110,"failures":0,"eventLatencyP50Ms":37}
+sample {"iteration":180,"elapsedS":53,"at":"2026-11-04T21:46:02.779Z","rssKb":135200,"fds":28,"stateBytes":5766800,"failures":0,"eventLatencyP50Ms":37}
+sample {"iteration":190,"elapsedS":56,"at":"2026-11-04T21:46:05.733Z","rssKb":138544,"fds":28,"stateBytes":6018970,"failures":0,"eventLatencyP50Ms":37}
+sample {"iteration":200,"elapsedS":59,"at":"2026-11-04T21:46:08.667Z","rssKb":152632,"fds":28,"stateBytes":6291620,"failures":0,"eventLatencyP50Ms":37}
+
+=== SOAK SUMMARY ===
+duration_s      : 60
+iterations      : 204
+failures        : 0
+runs_created    : 204
+samples         : 20
+rss_first_kb    : 117784
+rss_last_kb     : 152632
+rss_growth_kb   : 34848
+fd_first        : 27
+fd_last         : 28
+fd_growth       : 1
+state_bytes     : 6291620
+daemon_alive    : true
+rss_kb_p50_p95_p99_max : 134404 / 138544 / 152632 / 152632 (n=20)
+fds_p50_p95_p99_max    : 28 / 28 / 28 / 28 (n=20)
+event_ms_p50_p95_p99_max: 37 / 46 / 54 / 73 (n=204)
+interval_s_p50_p95_p99_max: 3 / 3 / 3 / 3 (n=19)
+largest_single_stall_s : 3 (limit 120)
+measurement     : VALID
+outcome         : PASS
+VALIDITY        : VALID
+stalled_seconds : 0 (0.0% in 0 gaps)
+result_file     : /tmp/soak-harness-check.json
+NOTE: a bounded soak does NOT demonstrate multi-day endurance.

@@ -1,7 +1,29 @@
 import { DatabaseSync } from 'node:sqlite';
-import { chmodSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+/**
+ * Resolve the migrations directory deterministically.
+ *
+ * `../migrations/` alone is a trap: from `src/database.ts` AND from
+ * `dist/database.js` it resolves to the same SOURCE directory, so the copy the
+ * build places in `dist/migrations` was never read. That works inside the
+ * monorepo and breaks the moment only `dist` is shipped (package.json declares
+ * `files: ["dist"]`), because the source directory is not in the package.
+ *
+ * Order matters: prefer the directory shipped NEXT TO the running module, and
+ * fall back to the source tree only when running unbuilt (tests import src).
+ * A missing or empty directory is an error, never a silently empty schema.
+ */
+export function migrationsDirectory(): string {
+  const shipped = fileURLToPath(new URL('./migrations/', import.meta.url));
+  const source = fileURLToPath(new URL('../migrations/', import.meta.url));
+  for (const candidate of [shipped, source]) {
+    if (existsSync(candidate) && readdirSync(candidate).some(name => /^\d+_.*\.sql$/.test(name))) return candidate;
+  }
+  throw new Error(`No migrations directory found. Looked in ${shipped} and ${source}. Run \`pnpm build\` so the SQL assets are copied next to the compiled module.`);
+}
 
 export interface DatabaseOptions {
   /** Milliseconds SQLite waits on a locked database before raising SQLITE_BUSY. */
@@ -50,7 +72,7 @@ export class Database {
     this.db.exec('CREATE TABLE IF NOT EXISTS migrations (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL, checksum TEXT)');
     const columns = this.db.prepare('PRAGMA table_info(migrations)').all() as { name: string }[];
     if (!columns.some(column => column.name === 'checksum')) this.db.exec('ALTER TABLE migrations ADD COLUMN checksum TEXT');
-    const dir = fileURLToPath(new URL('../migrations/', import.meta.url));
+    const dir = migrationsDirectory();
     for (const file of readdirSync(dir).filter(f => /^\d+_.*\.sql$/.test(f)).sort()) {
       const sql = readFileSync(join(dir, file), 'utf8');
       const applied = this.db.prepare('SELECT version FROM migrations WHERE version=?').get(file);

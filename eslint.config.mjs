@@ -2,7 +2,9 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/node_modules/**', 'docs/research/code/**', 'coverage/**'] },
+  // Declaration files carry no runtime logic and are checked by tsc; the
+  // type-aware parser has no project entry for them.
+  { ignores: ['**/dist/**', '**/node_modules/**', 'docs/research/code/**', 'coverage/**', '**/*.d.mts', '**/*.d.ts'] },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   {
