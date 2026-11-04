@@ -22,6 +22,7 @@
     "@carls/providers": "workspace:*",
     "@carls/tools": "workspace:*",
     "@carls/sandbox": "workspace:*",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "@carls/scheduler": "workspace:*"
   }
 }

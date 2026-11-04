@@ -6,15 +6,17 @@ import { digest, type Repository, type RunClaim } from '@carls/storage';
 import { approvalMatches, denialMatches, canonicalArguments, evaluate, sha256 } from '@carls/policy';
 import { applyPatch, fingerprintPaths, listScoped, preparePatch, readScoped, sanitizeTerminal, searchScoped, TerminalDisplay } from '@carls/tools';
 import { BubblewrapBackend, validationDigest } from '@carls/sandbox';
-import type { ModelProvider, ProviderTurn } from '@carls/providers';
+import { ProviderHttpError, type ModelProvider, type ProviderTurn } from '@carls/providers';
+import { LoopDetector, backoffDelay, classifyFailure, describeVerdict } from '@carls/scheduler';
 import { z } from 'zod';
 
-export interface EngineOptions { secretValues?: string[]; provider?: ModelProvider; sandbox?: BubblewrapBackend; leaseMs?: number; now?: () => number }
+export interface EngineOptions { secretValues?: string[]; provider?: ModelProvider; sandbox?: BubblewrapBackend; leaseMs?: number; now?: () => number; maxProviderAttempts?: number; loopRepeatLimit?: number; noProgressMs?: number; sleep?: (ms: number, signal: AbortSignal) => Promise<void> }
 export interface CreateRunOptions { workspace: string; objective: string; run: Run; policy: PolicyRevision }
 export class AgentEngine {
   readonly sandbox: BubblewrapBackend;
   private readonly leaseMs: number;
   private active = new Map<string, AbortController>();
+  private loopDetectors = new Map<string, LoopDetector>();
   constructor(readonly repository: Repository, readonly options: EngineOptions) {
     this.sandbox = options.sandbox ?? new BubblewrapBackend();
     this.leaseMs = options.leaseMs ?? 30_000;
@@ -77,6 +79,7 @@ export class AgentEngine {
     } finally {
       if (heartbeat) clearInterval(heartbeat);
       this.active.delete(runId);
+      this.loopDetectors.delete(runId);
       this.repository.release(runId, claim);
     }
     return this.repository.run(runId);
@@ -120,20 +123,42 @@ export class AgentEngine {
       const carryLength = Math.max(0, ...(this.options.secretValues ?? []).filter(s => s.length >= 6).map(s => s.length - 1));
       const flush = (): void => { if (buffer) { this.emit(runId, { type: 'message.delta', payload: { messageId, text: buffer } }, claim); buffer = ''; lastFlush = Date.now(); } };
       let turn: ProviderTurn;
-      try {
-        turn = await provider.stream(messages, system, controller.signal, text => {
-          secretCarry += streamDisplay.feed(text);
-          const split = Math.max(0, secretCarry.length - carryLength);
-          if (split > 0) { buffer += this.redactText(secretCarry.slice(0, split)); secretCarry = secretCarry.slice(split); }
-          if (buffer.length >= 2048 || Date.now() - lastFlush >= 100) flush();
-        });
-        secretCarry += streamDisplay.flush(); buffer += this.redactText(secretCarry); secretCarry = ''; flush();
-      } catch (error) {
-        secretCarry += streamDisplay.flush(); buffer += this.redactText(secretCarry); secretCarry = ''; flush();
-        if (controller.signal.aborted) throw error;
-        this.emit(runId, { type: 'provider.failed', payload: { reason: safeError(error) } }, claim);
-        this.block(runId, `Provider: ${safeError(error)}`, claim, 'model');
-        return;
+      const maxAttempts = this.options.maxProviderAttempts ?? 3;
+      const sleep = this.options.sleep ?? defaultSleep;
+      let attempt = 0;
+      for (;;) {
+        attempt++;
+        try {
+          turn = await provider.stream(messages, system, controller.signal, text => {
+            secretCarry += streamDisplay.feed(text);
+            const split = Math.max(0, secretCarry.length - carryLength);
+            if (split > 0) { buffer += this.redactText(secretCarry.slice(0, split)); secretCarry = secretCarry.slice(split); }
+            if (buffer.length >= 2048 || Date.now() - lastFlush >= 100) flush();
+          });
+          secretCarry += streamDisplay.flush(); buffer += this.redactText(secretCarry); secretCarry = ''; flush();
+          break;
+        } catch (error) {
+          secretCarry += streamDisplay.flush(); buffer += this.redactText(secretCarry); secretCarry = ''; flush();
+          if (controller.signal.aborted) throw error;
+          const status = error instanceof ProviderHttpError ? error.status : undefined;
+          const retryAfterMs = error instanceof ProviderHttpError ? error.retryAfterMs : null;
+          const failureClass = classifyFailure({ ...(status === undefined ? {} : { status }), message: safeError(error), code: (error as NodeJS.ErrnoException).code ?? '' });
+          this.emit(runId, { type: 'provider.failed', payload: { reason: safeError(error) } }, claim);
+          if (failureClass === 'transient' && attempt < maxAttempts) {
+            const { delayMs } = backoffDelay(attempt, { baseMs: 500, maxMs: 30_000 }, retryAfterMs);
+            this.emit(runId, { type: 'provider.retrying', payload: { attempt, delayMs, reason: safeError(error) } }, claim);
+            // Renew ownership while waiting so a long Retry-After cannot expire the lease.
+            const until = Date.now() + delayMs;
+            while (Date.now() < until) {
+              controller.signal.throwIfAborted();
+              this.repository.renew(runId, claim, this.leaseMs);
+              await sleep(Math.min(250, Math.max(1, until - Date.now())), controller.signal);
+            }
+            continue;
+          }
+          this.block(runId, `Provider (${failureClass}): ${safeError(error)}`, claim, failureClass === 'ambiguous' ? 'review' : 'model');
+          return;
+        }
       }
       this.repository.database.transaction(() => {
         this.repository.assertClaim(runId, claim);
@@ -173,6 +198,14 @@ export class AgentEngine {
     this.emit(runId, { type: 'tool.proposed', payload: { invocation } });
     return invocation;
   }
+  private loopDetectorFor(runId: string): LoopDetector {
+    let detector = this.loopDetectors.get(runId);
+    if (!detector) {
+      detector = new LoopDetector({ ...(this.options.loopRepeatLimit === undefined ? {} : { repeatLimit: this.options.loopRepeatLimit }), ...(this.options.noProgressMs === undefined ? {} : { noProgressMs: this.options.noProgressMs }) });
+      this.loopDetectors.set(runId, detector);
+    }
+    return detector;
+  }
   private async executeTools(runId: string, calls: Extract<Message, { role: 'assistant' }>['toolCalls'], claim: RunClaim, controller: AbortController): Promise<'continue' | 'stop'> {
     for (const call of calls) {
       controller.signal.throwIfAborted();
@@ -203,6 +236,26 @@ export class AgentEngine {
           this.checkpoint(runId, 'approval', `Waiting for approval ${approval.id}`, claim);
           return 'stop';
         }
+      }
+      // Loop detection is derived from DURABLE invocation history, not memory,
+      // so a loop that spans resumes or a daemon restart is still caught.
+      const repeatLimit = this.options.loopRepeatLimit ?? 3;
+      const identical = this.repository.invocations(runId).filter(prior =>
+        prior.id !== invocation.id && prior.name === invocation.name &&
+        prior.argumentDigest === invocation.argumentDigest &&
+        (prior.state === 'completed' || prior.state === 'failed'));
+      if (identical.length + 1 >= repeatLimit) {
+        const reason = describeVerdict({ kind: 'repeat', tool: invocation.name, count: identical.length + 1, fingerprint: invocation.argumentDigest });
+        this.transition(runId, 'paused', claim, { reason }, 'run.paused');
+        this.checkpoint(runId, 'review', reason, claim);
+        return 'stop';
+      }
+      const idle = this.loopDetectorFor(runId).checkIdle();
+      if (idle.kind !== 'ok') {
+        const reason = describeVerdict(idle);
+        this.transition(runId, 'paused', claim, { reason }, 'run.paused');
+        this.checkpoint(runId, 'review', reason, claim);
+        return 'stop';
       }
       if (run.budget.usedToolCalls >= run.budget.maxToolCalls) { this.block(runId, 'Tool-call budget exhausted', claim, 'review'); return 'stop'; }
       this.repository.database.transaction(() => {
@@ -341,6 +394,7 @@ export class AgentEngine {
     }
   }
   private recordToolResult(runId: string, invocation: ToolInvocation, claim?: RunClaim): void {
+    if (invocation.effects ?? invocation.state === 'completed') this.loopDetectorFor(runId).progress(invocation.effects?.afterHash ?? invocation.id);
     this.repository.database.transaction(() => {
       if (claim) this.repository.assertClaim(runId, claim);
       if (!invocation.result) throw new Error('Confirmed invocation lacks result');
@@ -470,3 +524,12 @@ export class AgentEngine {
 }
 function runValidationConfig(_repository: Repository, run: Run): ValidationConfig | null { return run.validation; }
 export function safeError(error: unknown): string { return sanitizeTerminal(error instanceof Error ? error.message : 'Unknown engine error').slice(0, 3000); }
+
+function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { signal.removeEventListener('abort', abort); resolve(); }, ms);
+    const abort = (): void => { clearTimeout(timer); reject(signal.reason instanceof Error ? signal.reason : new Error('Aborted')); };
+    if (signal.aborted) { abort(); return; }
+    signal.addEventListener('abort', abort, { once: true });
+  });
+}

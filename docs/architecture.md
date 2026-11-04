@@ -2,7 +2,7 @@
 
 Status: reflects the implemented system. Updated at each subphase boundary. Anything described as deferred is **not implemented**.
 
-Last updated: 2026-11-04, subphase 2.1.
+Last updated: 2026-11-04, subphase 2.2.
 
 ## Principle
 
@@ -69,8 +69,12 @@ The CLI has no dependency on `@carls/storage` or `@carls/core`. It discovers the
 
 **No credentials.** The daemon still starts and serves control commands. Model calls then fail through an explicit `UnconfiguredProvider`; nothing is fabricated and `liveProviderVerified` stays false.
 
-## Still deferred after 2.1
-Scheduler, lease fencing, retry classification, loop detection, process supervision and orphan reconciliation, effect-journal recovery states, PLAN/AUTO/YOLO presets, budget ledger enforcement, attach/detach budget warnings, triads, skills, memory, MCP, browser, computer use, web panel. The schema reserves space for several of these; no behaviour is claimed.
+## Admission and recovery (subphase 2.2)
+
+`packages/scheduler` owns admission. Runs become durable tasks; the daemon drains the queue under a concurrency limit (one by default, hard cap three). Each claim issues a lease with a monotonically increasing `epoch`; every worker write is fenced inside the same transaction that checks the lease, so a worker that lost ownership cannot record results. Provider failures are classified transient/permanent/ambiguous; transient ones retry with capped exponential backoff and bounded `Retry-After`, ambiguous ones block for review. Loop detection is derived from durable invocation history, so a loop spanning resumes is still caught and pauses the run. The queue is observable at `GET /v1/tasks`.
+
+## Still deferred after 2.2
+Process supervision and orphan reconciliation, effect-journal recovery states, PLAN/AUTO/YOLO presets, budget ledger enforcement, attach/detach budget warnings, triads, skills, memory, MCP, browser, computer use, web panel. The schema reserves space for several of these; no behaviour is claimed.
 
 ## Related documents
 

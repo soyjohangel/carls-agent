@@ -6,6 +6,11 @@ import { z } from 'zod';
 import { jsonSchemaForTools, type Message, type ProviderProfile, type ToolCall, type Usage } from '@carls/contracts';
 import { SseParser } from './sse.js';
 export * from './sse.js';
+export class ProviderHttpError extends Error {
+  constructor(readonly status: number, readonly retryAfterMs: number | null) {
+    super(`Provider HTTP ${status}${status === 429 ? ' (rate limited)' : ''}; response body withheld to protect privacy`);
+  }
+}
 export interface ProviderTurn { message: Extract<Message, { role: 'assistant' }>; usage: Usage; finishReason: string; model: string }
 export interface ModelProvider { readonly id: string; stream(messages: Message[], system: string, signal: AbortSignal, delta: (text: string) => void): Promise<ProviderTurn>; listModels(signal: AbortSignal): Promise<string[]> }
 export interface HttpResponse { status: number; headers: Record<string, string>; body: AsyncIterable<Uint8Array> }
@@ -71,7 +76,9 @@ export class OpenAIChatProvider implements ModelProvider {
     const response = await this.transport(url, { method, headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json', Accept: method === 'GET' ? 'application/json' : 'text/event-stream' }, ...(payload === undefined ? {} : { body: JSON.stringify(payload) }), signal: combined });
     if (response.status < 200 || response.status >= 300) {
       await cancelBody(response.body);
-      throw new Error(`Provider HTTP ${response.status}${response.status === 429 ? ' (rate limited)' : ''}; response body withheld to protect privacy`);
+      const header: unknown = response.headers['retry-after'];
+      const retryAfter = typeof header === 'string' ? header : Array.isArray(header) && typeof header[0] === 'string' ? header[0] : undefined;
+      throw new ProviderHttpError(response.status, parseRetryAfterHeader(retryAfter));
     }
     return response;
   }
@@ -170,4 +177,12 @@ export class UnconfiguredProvider implements ModelProvider {
   constructor(readonly profile: ProviderProfile, private readonly reason: string) {}
   stream(): Promise<ProviderTurn> { return Promise.reject(new Error(this.reason)); }
   listModels(): Promise<string[]> { return Promise.reject(new Error(this.reason)); }
+}
+
+function parseRetryAfterHeader(header: string | undefined): number | null {
+  if (header === undefined) return null;
+  const trimmed = header.trim();
+  if (/^\d+$/.test(trimmed)) return Number(trimmed) * 1000;
+  const date = Date.parse(trimmed);
+  return Number.isNaN(date) ? null : Math.max(0, date - Date.now());
 }
