@@ -2,7 +2,7 @@
 
 Status: reflects the implemented system. Updated at each subphase boundary. Anything described as deferred is **not implemented**.
 
-Last updated: 2026-11-04, subphase 2.2.
+Last updated: 2026-11-04, subphase 2.3.
 
 ## Principle
 
@@ -73,8 +73,12 @@ The CLI has no dependency on `@carls/storage` or `@carls/core`. It discovers the
 
 `packages/scheduler` owns admission. Runs become durable tasks; the daemon drains the queue under a concurrency limit (one by default, hard cap three). Each claim issues a lease with a monotonically increasing `epoch`; every worker write is fenced inside the same transaction that checks the lease, so a worker that lost ownership cannot record results. Provider failures are classified transient/permanent/ambiguous; transient ones retry with capped exponential backoff and bounded `Retry-After`, ambiguous ones block for review. Loop detection is derived from durable invocation history, so a loop spanning resumes is still caught and pauses the run. The queue is observable at `GET /v1/tasks`.
 
-## Still deferred after 2.2
-Process supervision and orphan reconciliation, effect-journal recovery states, PLAN/AUTO/YOLO presets, budget ledger enforcement, attach/detach budget warnings, triads, skills, memory, MCP, browser, computer use, web panel. The schema reserves space for several of these; no behaviour is claimed.
+## Process supervision (subphase 2.3)
+
+Each supervised command is registered with pid, pgid, kernel start ticks and boot id before it can produce further effects. Signals go to the process **group** and only after the recorded identity is proven against the live process; identity is re-checked before escalating to `SIGKILL`. A process is finished only once it has exited **and** its streams have closed. On startup the daemon reconciles active records: proven orphans are reaped group-wide, unprovable identities are marked `lost` without any signal. Context output stays bounded while full output is spooled to disk for the artifact. `doctor` reports the real platform support and isolation backend.
+
+## Still deferred after 2.3
+Cgroup accounting and orphan reconciliation, effect-journal recovery states, PLAN/AUTO/YOLO presets, budget ledger enforcement, attach/detach budget warnings, triads, skills, memory, MCP, browser, computer use, web panel. The schema reserves space for several of these; no behaviour is claimed.
 
 ## Related documents
 
