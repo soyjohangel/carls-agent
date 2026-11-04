@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { idSchema, modeSchema, runSchema, approvalSchema, artifactSchema, toolInvocationSchema, eventSchema, checkpointSchema, checkpointManifestSchema } from './index.js';
-import { campaignStateSchema, campaignBudgetSchema } from './orchestration.js';
+import { campaignStateSchema, campaignBudgetSchema, persistedReviewSchema } from './orchestration.js';
 
 // Versioned HTTP contract between the daemon and any client. The CLI is a client:
 // it never opens SQLite. Every request and response body is validated here.
@@ -188,6 +188,8 @@ export const campaignViewSchema = z.object({
   }).strict(),
   executionBlocked: z.boolean(),
   executionBlockedReason: z.string().nullable(),
+  budgetNotes: z.array(z.object({ taskId: idSchema, reason: z.string(), at: z.string() }).strict()),
+  reviews: z.array(persistedReviewSchema),
   createdAt: z.string()
 }).strict();
 
@@ -230,6 +232,10 @@ export const campaignTaskListSchema = ok(z.object({
           name: z.string(), status: z.enum(['passed', 'failed', 'skipped']), detail: z.string()
         }).strict())
       }).strict()
+    }).strict().nullable(),
+    childBudget: z.object({
+      maxTurns: z.number().int(), maxToolCalls: z.number().int(),
+      maxDurationMs: z.number().int(), maxReportedTokens: z.number().int()
     }).strict().nullable()
   }).strict())
 }).strict());

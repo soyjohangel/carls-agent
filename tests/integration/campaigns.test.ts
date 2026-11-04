@@ -32,16 +32,26 @@ function taskIdFromPrompt(messages: Message[]): string {
   const text = first ? first.content : '';
   return /"taskId":"([^"]+)"/.exec(text)?.[1] ?? 'unknown';
 }
-function roleFromPrompt(messages: Message[]): string {
-  const first = messages.find(message => message.role === 'user');
-  const text = first ? first.content : '';
-  return /"role":"([^"]+)"/.exec(text)?.[1] ?? 'worker';
+function roleFromPrompt(messages: readonly Message[]): string {
+  // The daemon puts the reporting contract in the first USER message, including
+  // `Use exactly "taskId":"..." and "role":"<role>"`. Read that, not the prose:
+  // the objective text may itself mention other roles.
+  for (const message of messages) {
+    if (typeof message.content !== 'string') continue;
+    const explicit = message.content.match(/"role"\s*:\s*"(coordinator|worker|reviewer|integrator)"/);
+    if (explicit?.[1]) return explicit[1];
+  }
+  return 'worker';
 }
 function workerResult(messages: Message[], overrides: Record<string, unknown> = {}): string {
   return JSON.stringify({
     taskId: taskIdFromPrompt(messages), role: roleFromPrompt(messages), state: 'completed',
     summary: 'Inspected the fixture; no changes were required.',
-    artifacts: [], modifiedFiles: [], commandsRun: [], tests: [], output: null,
+    artifacts: [], modifiedFiles: [], commandsRun: [], tests: [],
+    // 3.1d: a reviewer's deliverable IS the verdict; without one nothing integrates.
+    output: roleFromPrompt(messages) === 'reviewer'
+      ? { decision: 'approve', evidenceReviewed: ['inspect'], criterion: 'the inspection matches the objective', summary: 'Approved.' }
+      : null,
     sources: [], risks: [], unverified: ['live provider behaviour'], nextAction: 'integrate',
     ...overrides
   });
@@ -286,5 +296,104 @@ describe('the result integration gate', () => {
       expect(child.validation?.accepted).toBe(true);
       expect(child.validation?.state).toBe('partial');
     }
+  });
+});
+
+const HANDOFF_PLAN = {
+  summary: 'work, review, then integrate',
+  waves: [
+    { tasks: [{ key: 'work', role: 'worker', objective: 'Inspect the fixture', tools: ['fs.read'], modifiableFiles: [], read: ['src/**'], doneCriterion: 'inspected' }] },
+    { tasks: [{ key: 'rev', role: 'reviewer', objective: 'Review the inspection', dependsOn: ['work'], tools: ['fs.read'], modifiableFiles: [], read: ['src/**'], doneCriterion: 'verdict issued' }] },
+    { tasks: [{ key: 'integ', role: 'integrator', objective: 'Integrate the reviewed work', dependsOn: ['work'], tools: ['fs.read'], modifiableFiles: [], read: ['src/**'], doneCriterion: 'integrated' }] }
+  ],
+  risks: [], executionBlocked: false
+};
+
+function handoffProvider(decision: 'approve' | 'reject' | 'none'): ScriptedProvider {
+  return new ScriptedProvider((messages: Message[], turn: number) => {
+    if (turn === 1) return assistant(JSON.stringify(HANDOFF_PLAN));
+    if (!messages.some(message => message.role === 'tool')) {
+      return assistant('Inspecting before reporting.', [toolCall('inspect', 'fs.read', { path: 'src/add.mjs' })]);
+    }
+    if (roleFromPrompt(messages) === 'reviewer') {
+      const output = decision === 'none' ? null : {
+        decision, evidenceReviewed: ['inspect'], criterion: 'the inspection matches the objective',
+        summary: decision === 'approve' ? 'Approved.' : 'Rejected: evidence is insufficient.'
+      };
+      return assistant(workerResult(messages, { output, commandsRun: [{ callId: 'inspect', tool: 'fs.read', exitCode: null }] }));
+    }
+    return assistant(workerResult(messages, { commandsRun: [{ callId: 'inspect', tool: 'fs.read', exitCode: null }] }));
+  });
+}
+
+describe('reviewer to integrator handoff through the daemon', () => {
+  test('a favourable verdict lets the integrator run and the campaign completes', async () => {
+    const { client } = await fixture(handoffProvider('approve'));
+    const started = await client.startCampaign({ objective: 'Reviewed integration', mode: 'ask' });
+    await waitFor(async () => (await client.campaign(started.campaignId)).state === 'completed');
+    const view = await client.campaign(started.campaignId);
+    expect(view.reviews).toHaveLength(1);
+    expect(view.reviews[0]?.decision).toBe('approve');
+    expect(view.reviews[0]?.author).toMatch(/^reviewer:/);
+    expect(view.reviews[0]?.criterion).toBeTruthy();
+    expect(view.reviews[0]?.createdAt).toBeTruthy();
+
+    const tasks = await client.campaignTasks(started.campaignId);
+    const integrator = tasks.find(task => task.role === 'integrator');
+    const reviewer = tasks.find(task => task.role === 'reviewer');
+    expect(integrator?.state).toBe('completed');
+    expect(view.reviews[0]?.reviewerTaskId).toBe(reviewer?.taskId);
+    expect(view.reviews[0]?.reviewerTaskId).not.toBe(integrator?.taskId);
+  });
+
+  test('a negative verdict blocks the integrator: it never runs', async () => {
+    const { client } = await fixture(handoffProvider('reject'));
+    const started = await client.startCampaign({ objective: 'Rejected work', mode: 'ask' });
+    await waitFor(async () => (await client.campaign(started.campaignId)).reviews.length === 1);
+    await new Promise(resolve => setTimeout(resolve, 600));
+    const tasks = await client.campaignTasks(started.campaignId);
+    const integrator = tasks.find(task => task.role === 'integrator');
+    expect(integrator?.state).toBe('pending');
+    const view = await client.campaign(started.campaignId);
+    expect(view.reviews[0]?.decision).toBe('reject');
+    expect(view.state).not.toBe('completed');
+  });
+
+  test('a reviewer that produces no verdict is not accepted, and nothing integrates', async () => {
+    const { client } = await fixture(handoffProvider('none'));
+    const started = await client.startCampaign({ objective: 'No verdict', mode: 'ask' });
+    await waitFor(async () => (await client.campaign(started.campaignId)).state === 'paused');
+    const view = await client.campaign(started.campaignId);
+    expect(view.reviews).toHaveLength(0);
+    expect(view.pauseReason).toMatch(/child result rejected/);
+    const tasks = await client.campaignTasks(started.campaignId);
+    expect(tasks.find(task => task.role === 'integrator')?.state).toBe('pending');
+  });
+});
+
+describe('per-child budget through the daemon', () => {
+  test('each child receives a bounded share and the shares sum within the campaign budget', async () => {
+    const { client } = await fixture();
+    const started = await client.startCampaign({ objective: 'Budgeted children', mode: 'ask', budget: { maxToolCalls: 30 } });
+    await waitFor(async () => (await client.campaign(started.campaignId)).state === 'completed');
+    const tasks = await client.campaignTasks(started.campaignId);
+    const children = tasks.filter(task => task.role !== 'coordinator');
+    expect(children).toHaveLength(2);
+    const shares = children.map(task => task.childBudget?.maxToolCalls ?? 0);
+    expect(shares.every(share => share > 0)).toBe(true);
+    expect(shares.reduce((total, share) => total + share, 0)).toBeLessThanOrEqual(30);
+    // The engine received the share as the child run's own budget.
+    for (const child of children) {
+      const run = await client.run(child.runId);
+      expect(run.budget.maxToolCalls).toBe(child.childBudget?.maxToolCalls);
+    }
+  });
+
+  test('a campaign budget too small for its children fails visibly instead of oversubscribing', async () => {
+    const { client } = await fixture();
+    const started = await client.startCampaign({ objective: 'Impossible budget', mode: 'ask', budget: { maxToolCalls: 1 } });
+    await waitFor(async () => (await client.campaign(started.campaignId)).state === 'failed');
+    const view = await client.campaign(started.campaignId);
+    expect(view.pauseReason).toMatch(/cannot be split|less than one unit/);
   });
 });

@@ -67,7 +67,9 @@ Campaigns are now wired into the daemon (3.1b): the coordinator runs as an ordin
 
 The evidence gate is now connected (3.1c): a child task is completed only when its `WorkerResult` is structurally valid and its claims are corroborated by the invocation journal; rejected results are persisted, never integrated, and pause the campaign for review.
 
-**Not yet done:** no automated reviewer/integrator hand-off; `commandsRun` still requires an internal `invocationId` a real model cannot know (should become `callId` before a live run); no per-child budget (aggregate only); no `campaignId` on events and no aggregated campaign stream; a real model that does not return valid JSON fails the campaign instead of retrying; no live-model team. A deterministic test proves the coordination system, **not** the quality of a real model team. 3.2-3.6 are not started.
+3.1d closes the three contract gaps. `commandsRun` is claimed by `callId` (with explicit migration of already-persisted `invocationId` results); integration is admitted only against a **persisted favourable review verdict** authored by a different task and run, so a missing verdict makes the campaign wait instead of advancing; and each child gets a bounded share of the campaign budget, enforced by the engine on the child's own run, with the stop recorded on the campaign.
+
+**Not yet done:** no `campaignId` on events and no aggregated campaign stream; a real model that does not return valid JSON fails the campaign instead of retrying; no live-model team. A deterministic test proves the coordination system, **not** the quality of a real model team. 3.2-3.6 are not started.
 
 ## Credential handling (recorded exception)
 

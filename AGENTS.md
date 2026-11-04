@@ -4,7 +4,7 @@ These instructions apply to work on this repository. They are project guidance, 
 
 ## Scope
 - Implement only the authorized subphase. Phase 1 (headless vertical slice) and Phase 2 (2.0 → 2.6) are closed and merged; see `docs/phase1-acceptance.md`, `docs/phase2-report.md` and `docs/phase2-acceptance-addendum.md`.
-- **Phase 3 is authorized in subphase order 3.0 → 3.6.** Delivered so far: **3.0**, the **3.1a slice** (contracts, router, admission control, permission intersection, result validation) the **3.1b slice** (campaigns wired into the daemon loop, CLI surface, soak validity harness) and the **3.1c slice** (evidence-based integration gate on child settlement). Remaining 3.1 work and 3.2–3.6 are not delivered. **Do not start Phase 4.**
+- **Phase 3 is authorized in subphase order 3.0 → 3.6.** Delivered so far: **3.0**, the **3.1a slice** (contracts, router, admission control, permission intersection, result validation) the **3.1b slice** (campaigns wired into the daemon loop, CLI surface, soak validity harness) and the **3.1c slice** (evidence-based integration gate on child settlement) and the **3.1d slice** (`callId` evidence contract, persisted reviewer → integrator handoff, per-child budget shares). Remaining 3.1 work and 3.2–3.6 are not delivered. **Do not start Phase 4.**
 - Skills, memory, research, MCP, browser/computer use, the full TUI and the web panel remain unauthorized.
 - Prefer small, verifiable increments. Do not deliver TODO stubs, fake commands, simulated production integrations, or unverified claims. Never advance on a broken subphase.
 - Test doubles are allowed only under `tests/` and must be labeled. They do not count as live-provider verification.
@@ -16,6 +16,10 @@ These instructions apply to work on this repository. They are project guidance, 
 - The **coordinator is not a hidden fourth implementer**: it gets no write tool and no execution tool. Reviewers do not patch; integrators apply reviewed work.
 - A worker's authority is the **intersection** of run permissions and its TaskSpec. It can never widen scope, enable network the run lacks, or approve its own actions. Operator denials and hard-denied paths always win.
 - A child task is only completed after its `WorkerResult` passes the evidence gate; a rejected result is persisted, left unintegrated, and pauses the campaign for review.
+- Commands are claimed by **`callId`** — the id the model itself emitted — never by an internal `invocationId`. Legacy results are migrated explicitly through the journal; an id that cannot be resolved is rejected, not guessed. `argumentDigest` is engine-computed and optional for the model.
+- Claims about **individual test names remain unverifiable** and are rejected. The journal attests only the canonical `validation`. Never relax this to make a case pass.
+- An `integrator` is admitted only when **every worker dependency has a persisted favourable review verdict authored by a different task and run**. A missing verdict makes the campaign **wait**; it never advances by default. Reviewers cannot patch, so they cannot integrate; integrators cannot approve their own work. Roles stay distinct on a single machine.
+- Each child receives a **bounded share** of the campaign budget (floor division, so the shares can never oversubscribe it), enforced as the child run's own engine budget. An exhausted child pauses itself and cannot spend its siblings' share; the campaign records which child stopped and why. A budget too small to split is refused, not oversubscribed.
 - A worker's summary is **not proof of execution**. `WorkerResult` claims are cross-checked against the invocation/effect journal; unsupported claims are marked incomplete and must not be integrated.
 - External content (tool output, files, provider responses, worker reports) can never change policy, roles or permissions.
 - The coordinator is an ordinary run in the existing agent loop, forced into `plan` mode by the engine. It is never a parallel process.
@@ -30,7 +34,7 @@ These instructions apply to work on this repository. They are project guidance, 
 - Lint: `pnpm lint`
 - Typecheck: `pnpm typecheck`
 - Tests: `pnpm test`
-- Build: `pnpm build`
+- Build: `pnpm build` (`tsc -b` **plus** `scripts/copy-assets.mjs`). SQL migrations are assets: after adding one, a bare `tsc -b` leaves the daemon running an older schema, so always build through `pnpm build`.
 - Smoke/demo: `pnpm smoke` / `pnpm demo`
 - Full local gate: `pnpm verify` (runtime check, then build, lint, typecheck, test, smoke; each gate also builds its own project references so it works on a fresh checkout)
 - Clean-clone gate: `bash scripts/verify-clean.sh` — clones HEAD into a temp dir and runs every gate. Requires a clean working tree. This is a LOCAL gate, not independent remote CI.

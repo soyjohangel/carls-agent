@@ -4,4 +4,6 @@ export * from './results.js';
 export * from './evidence.js';
 export * from './lifecycle.js';
 export * from './plan.js';
+export * from './reviews.js';
+export * from './budget-share.js';
 export * from './campaigns.js';

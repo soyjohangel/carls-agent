@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import type { Run, TaskSpec } from '@carls/contracts';
+import { reviewVerdictSchema, type Run, type TaskSpec, type PersistedReview } from '@carls/contracts';
 import type { CarlsClient } from '@carls/sdk';
 import type { Scheduler } from '@carls/scheduler';
 import {
   CampaignRegistry, CampaignLifecycle, compilePlan, extractPlanJson, intersectPermissions,
   collectEvidence, validateWorkerResult, CANONICAL_VALIDATION_TEST,
+  ReviewRegistry, deriveChildBudget, childTaskBudget, sharesRespectCampaign,
   PlanError, campaignBudgetSchema, type CampaignBudget, type CampaignState, type RunPermissions,
   type ValidationOutcome
 } from '@carls/orchestration';
@@ -57,6 +58,8 @@ export interface CampaignView {
   budgetStatus: ReturnType<CampaignLifecycle['budgetVerdict']>;
   executionBlocked: boolean;
   executionBlockedReason: string | null;
+  budgetNotes: { taskId: string; reason: string; at: string }[];
+  reviews: PersistedReview[];
   createdAt: string;
 }
 
@@ -68,13 +71,15 @@ interface CampaignRow {
 export class CampaignService {
   readonly registry: CampaignRegistry;
   readonly lifecycle: CampaignLifecycle;
+  readonly reviews: ReviewRegistry;
   private readonly now: () => number;
 
   constructor(private readonly options: CampaignServiceOptions) {
     this.now = options.now ?? (() => Date.now());
     const database = options.client.repository.database;
+    this.reviews = new ReviewRegistry(database, options.scheduler, this.now);
     this.registry = new CampaignRegistry(database, options.scheduler, {
-      now: this.now,
+      now: this.now, reviews: this.reviews,
       ...(options.globalSpecialistLimit === undefined ? {} : { globalSpecialistLimit: options.globalSpecialistLimit })
     });
     this.lifecycle = new CampaignLifecycle(database, options.scheduler, this.now);
@@ -159,6 +164,11 @@ export class CampaignService {
       return;
     }
 
+    // A child stopped on its own share: record why, without pausing its siblings.
+    if (run.state === 'paused' && run.blockReason) {
+      this.noteChildBudgetStop(campaignId, run.taskId, run.blockReason);
+    }
+
     // A child settled: re-check the aggregated budget, then try to finish.
     this.enforceBudget(campaignId);
     this.lifecycle.settleIfDone(campaignId);
@@ -175,6 +185,13 @@ export class CampaignService {
         campaignId, runId: coordinatorRun.id, coordinatorTaskId: coordinatorRun.taskId, workerLimit: row.worker_limit
       });
 
+      const campaignBudget = this.lifecycle.budget(campaignId);
+      const childCount = tasks.length;
+      const share = deriveChildBudget(campaignBudget, childCount);
+      if (!sharesRespectCampaign(campaignBudget, childCount, share)) {
+        throw new PlanError('derived child budgets would exceed the campaign budget');
+      }
+
       const keyToTaskId = new Map<string, string>();
       const waveTaskIds: string[][] = [];
       for (const task of tasks) {
@@ -182,7 +199,9 @@ export class CampaignService {
           workspace: this.options.client.workspace,
           objective: task.spec.objective,
           mode: row.mode as Mode,
-          budget: {}
+          // The ENGINE enforces the share, so an exhausted child pauses itself
+          // and cannot consume its siblings' allowance.
+          budget: share
         });
         // The task id only exists now. Rewrite the pending run's first message so
         // the reporting instructions quote the REAL id; the run has not been
@@ -191,8 +210,9 @@ export class CampaignService {
           { role: 'user', content: this.childObjective(task.spec.objective, childRun.taskId, task.spec.role) }
         ]);
         // Persist the real child task id on the spec so claims resolve the spec.
-        const spec: TaskSpec = { ...task.spec, id: childRun.taskId, runId: childRun.id };
+        const spec: TaskSpec = { ...task.spec, id: childRun.taskId, runId: childRun.id, budget: childTaskBudget(share) };
         this.registry.addTask(campaignId, spec);
+        this.registry.setChildBudget(childRun.taskId, share);
         this.database.db.prepare('UPDATE campaign_tasks SET wave=? WHERE task_id=?').run(task.wave, childRun.taskId);
         keyToTaskId.set(task.spec.inputs['key'] ?? task.spec.id, childRun.taskId);
         (waveTaskIds[task.wave] ??= []).push(childRun.taskId);
@@ -320,10 +340,32 @@ export class CampaignService {
           reasons: [{ code: 'malformed' as const, detail: `no WorkerResult produced: ${extractionError}` }] }
       : validateWorkerResult(raw, spec, evidence, effective);
 
+    // A reviewer's deliverable IS the verdict. Without a valid one the review
+    // did not happen, so the result is not accepted and nothing may integrate.
+    if (outcome.accepted && spec.role === 'reviewer' && outcome.result) {
+      const parsedVerdict = reviewVerdictSchema.safeParse(outcome.result.output);
+      if (!parsedVerdict.success) {
+        outcome.accepted = false;
+        outcome.state = outcome.result.state === 'completed' ? 'partial' : outcome.result.state;
+        outcome.reasons.push({ code: 'output-schema-violation', detail: `reviewer produced no valid verdict: ${parsedVerdict.error.issues.map(issue => issue.message).join('; ').slice(0, 300)}` });
+      } else {
+        const targets = this.options.scheduler.dependencies(run.taskId)
+          .map(taskId => ({ taskId, role: this.roleOf(campaignId, taskId) }))
+          .filter(entry => entry.role === 'worker');
+        if (targets.length === 0) {
+          outcome.accepted = false;
+          outcome.reasons.push({ code: 'output-schema-violation', detail: 'reviewer has no worker dependency to review' });
+        }
+        for (const target of targets) {
+          this.reviews.recordVerdict({ campaignId, targetTaskId: target.taskId, reviewerTaskId: run.taskId, verdict: parsedVerdict.data });
+        }
+      }
+    }
+
     this.database.db.prepare('UPDATE campaign_tasks SET result=?, validation=? WHERE task_id=?')
       .run(outcome.result === null ? null : JSON.stringify(outcome.result), JSON.stringify({
         accepted: outcome.accepted, state: outcome.state, reasons: outcome.reasons,
-        evidence: { invocations: evidence.invocationIds.length, modifiedFiles: evidence.modifiedFiles, tests: evidence.tests }
+        evidence: { invocations: evidence.calls.length, modifiedFiles: evidence.modifiedFiles, tests: evidence.tests }
       }), run.taskId);
 
     if (!outcome.accepted) {
@@ -335,6 +377,28 @@ export class CampaignService {
     }
     return outcome;
   }
+
+  private roleOf(campaignId: string, taskId: string): string | null {
+    const row = this.database.db.prepare('SELECT role FROM campaign_tasks WHERE campaign_id=? AND task_id=?').get(campaignId, taskId) as { role: string } | undefined;
+    return row?.role ?? null;
+  }
+
+  /** Record that a child stopped on its OWN share; the campaign keeps going. */
+  noteChildBudgetStop(campaignId: string, taskId: string, reason: string): void {
+    const row = this.database.db.prepare('SELECT budget_notes FROM campaigns WHERE id=?').get(campaignId) as { budget_notes: string } | undefined;
+    const notes = JSON.parse(row?.budget_notes ?? '[]') as { taskId: string; reason: string; at: string }[];
+    if (notes.some(note => note.taskId === taskId)) return;
+    notes.push({ taskId, reason: reason.slice(0, 500), at: new Date(this.now()).toISOString() });
+    this.database.db.prepare('UPDATE campaigns SET budget_notes=?, updated_at=? WHERE id=?')
+      .run(JSON.stringify(notes), new Date(this.now()).toISOString(), campaignId);
+  }
+
+  budgetNotes(campaignId: string): { taskId: string; reason: string; at: string }[] {
+    const row = this.database.db.prepare('SELECT budget_notes FROM campaigns WHERE id=?').get(campaignId) as { budget_notes: string } | undefined;
+    return JSON.parse(row?.budget_notes ?? '[]') as { taskId: string; reason: string; at: string }[];
+  }
+
+  reviewVerdicts(campaignId: string): PersistedReview[] { return this.reviews.verdicts(campaignId); }
 
   /** Persisted verdict for a child task, for the CLI and for post-restart inspection. */
   childValidation(taskId: string): ChildValidation | null {
@@ -353,8 +417,15 @@ export class CampaignService {
       `The only test name the journal can corroborate is "${CANONICAL_VALIDATION_TEST}"; do not invent per-test names.`,
       'Template: {"taskId":"...","role":"...","state":"completed|partial|blocked|failed","summary":"...","artifacts":[],',
       '"modifiedFiles":[],"commandsRun":[],"tests":[],"output":null,"sources":[],"risks":[],"unverified":[],"nextAction":"..."}',
-      'Claim only files you actually modified through fs.patch. If you could not finish, say so with state "partial" or "blocked".'
-    ].join('\n');
+      'Claim only files you actually modified through fs.patch. If you could not finish, say so with state "partial" or "blocked".',
+      'Cite commands by the callId you used, never by an internal id.',
+      role === 'reviewer'
+        ? 'You are the REVIEWER. Your "output" MUST be a verdict object: {"decision":"approve|reject","evidenceReviewed":["callId or path"],"criterion":"...","summary":"..."}. Nothing integrates without it. You may not patch files.'
+        : '',
+      role === 'integrator'
+        ? 'You are the INTEGRATOR. You only start after a different task has reviewed and approved the work you depend on; you cannot approve your own.'
+        : ''
+    ].filter(Boolean).join('\n');
   }
 
   /** Effective permissions a child would get, for honest reporting. */
@@ -386,6 +457,8 @@ export class CampaignService {
       budgetStatus: this.lifecycle.budgetVerdict(campaignId),
       executionBlocked: !isolation.available,
       executionBlockedReason: isolation.available ? null : `code execution blocked: ${isolation.reason ?? 'sandbox unavailable'}`,
+      budgetNotes: this.budgetNotes(campaignId),
+      reviews: this.reviewVerdicts(campaignId),
       createdAt: row.created_at
     };
   }
@@ -395,7 +468,7 @@ export class CampaignService {
     return rows.map(row => this.status(row.id));
   }
 
-  tasks(campaignId: string): { taskId: string; runId: string; role: string; state: string; wave: number; dependencies: string[]; objective: string; validation: ChildValidation | null }[] {
+  tasks(campaignId: string): { taskId: string; runId: string; role: string; state: string; wave: number; dependencies: string[]; objective: string; validation: ChildValidation | null; childBudget: ReturnType<CampaignRegistry['childBudget']> }[] {
     this.row(campaignId);
     const rows = this.database.db.prepare(`
       SELECT ct.task_id, ct.role, ct.wave, t.run_id, t.state
@@ -406,7 +479,8 @@ export class CampaignService {
       taskId: row.task_id, runId: row.run_id, role: row.role, state: row.state, wave: row.wave,
       dependencies: this.options.scheduler.dependencies(row.task_id),
       objective: this.registry.spec(row.task_id).objective,
-      validation: this.childValidation(row.task_id)
+      validation: this.childValidation(row.task_id),
+      childBudget: this.registry.childBudget(row.task_id)
     }));
   }
 }

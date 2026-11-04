@@ -28,7 +28,10 @@ describe('execution evidence collection', () => {
       invocation({ id: 'denied', name: 'fs.patch', state: 'denied' }),
       invocation({ id: 'ran', name: 'fs.read', state: 'completed' })
     ]);
-    expect(evidence.invocationIds).toEqual(['ran']);
+    expect(evidence.calls.filter(call => call.state === 'completed').map(call => call.callId)).toEqual(['call_ran']);
+    // Denied and proposed calls are still reported, so the gate can distinguish
+    // "never recorded" from "recorded but never executed".
+    expect(evidence.calls.map(call => call.state)).toEqual(['proposed', 'denied', 'completed']);
   });
 
   test('only completed patches with recorded effects count as modified files', () => {
@@ -71,6 +74,6 @@ describe('execution evidence collection', () => {
 
   test('an empty journal produces empty evidence, so a completed claim cannot be corroborated', () => {
     const evidence = collectEvidence([]);
-    expect(evidence).toEqual({ invocationIds: [], modifiedFiles: [], tests: [] });
+    expect(evidence).toEqual({ calls: [], modifiedFiles: [], tests: [] });
   });
 });

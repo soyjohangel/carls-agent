@@ -64,9 +64,14 @@ export const workerResultSchema = z.object({
   }).strict()).max(256),
   modifiedFiles: z.array(resourcePatternSchema).max(256),
   commandsRun: z.array(z.object({
-    invocationId: identifier,
+    // callId is the identifier the MODEL chooses and the engine echoes back, so a
+    // worker can actually cite it. The internal invocationId is not knowable by a
+    // model; legacy persisted results are normalized (see normalizeWorkerResult).
+    callId: identifier,
     tool: z.enum(['fs.list', 'fs.read', 'fs.search', 'fs.patch', 'validation.run']),
-    argumentDigest: digest,
+    // Optional: the journal holds the authoritative digest. A model cannot be
+    // expected to recompute it, and requiring it made the field unusable.
+    argumentDigest: digest.optional(),
     exitCode: z.number().int().nullable()
   }).strict()).max(1000),
   tests: z.array(testOutcomeSchema).max(500),
@@ -87,8 +92,16 @@ export type WorkerResult = z.infer<typeof workerResultSchema>;
  * Collected from the invocation journal and the effect journal, never from the
  * worker's own summary.
  */
+export const evidenceCallSchema = z.object({
+  callId: identifier,
+  invocationId: identifier,
+  tool: z.enum(['fs.list', 'fs.read', 'fs.search', 'fs.patch', 'validation.run']),
+  state: z.enum(['proposed', 'started', 'completed', 'failed', 'denied', 'unknown'])
+}).strict();
+export type EvidenceCall = z.infer<typeof evidenceCallSchema>;
+
 export const executionEvidenceSchema = z.object({
-  invocationIds: z.array(identifier).max(10_000),
+  calls: z.array(evidenceCallSchema).max(10_000),
   modifiedFiles: z.array(resourcePatternSchema).max(1000),
   tests: z.array(testOutcomeSchema).max(500)
 }).strict();
@@ -104,3 +117,32 @@ export const campaignBudgetSchema = z.object({
   maxDiskBytes: z.number().int().positive().nullable().default(null)
 }).strict();
 export type CampaignBudget = z.infer<typeof campaignBudgetSchema>;
+
+/**
+ * A reviewer's deliverable. Integration may only start from a persisted,
+ * favourable verdict authored by a reviewer that is not the integrator.
+ */
+export const reviewDecisionSchema = z.enum(['approve', 'reject']);
+export type ReviewDecision = z.infer<typeof reviewDecisionSchema>;
+
+export const reviewVerdictSchema = z.object({
+  decision: reviewDecisionSchema,
+  /** What the reviewer actually looked at: artifact ids, paths or callIds. */
+  evidenceReviewed: z.array(z.string().min(1).max(2000)).min(1).max(256),
+  /** The criterion applied, in the reviewer's own words. */
+  criterion: z.string().min(1).max(4000),
+  summary: z.string().min(1).max(8000)
+}).strict();
+export type ReviewVerdict = z.infer<typeof reviewVerdictSchema>;
+
+export const persistedReviewSchema = reviewVerdictSchema.extend({
+  id: identifier,
+  campaignId: identifier,
+  /** The task whose work was reviewed. */
+  targetTaskId: identifier,
+  reviewerTaskId: identifier,
+  reviewerRunId: identifier,
+  author: z.string().min(1).max(200),
+  createdAt: z.string().min(1)
+}).strict();
+export type PersistedReview = z.infer<typeof persistedReviewSchema>;
