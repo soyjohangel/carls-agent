@@ -68,6 +68,22 @@ export class DaemonRuntime {
     const artifact = this.client.repository.artifact(artifactId);
     return { artifact, content: this.client.repository.artifacts.read(artifact) };
   }
+  budgetStatus(runId: string): { statuses: { dimension: 'turns' | 'toolCalls' | 'durationMs' | 'reportedTokens' | 'processes' | 'diskBytes'; used: number; limit: number | null; ratio: number | null; state: 'ok' | 'warning' | 'exhausted' | 'unlimited' }[]; costUsd: number | null; costKnown: boolean; costNote: string } {
+    this.getRun(runId); // 404 when the run does not exist
+    const verdict = this.client.engine.budgetVerdict(runId);
+    return { statuses: verdict.statuses, costUsd: verdict.costUsd, costKnown: verdict.costKnown, costNote: verdict.costKnown ? 'Cost computed from recorded prices' : 'Cost UNKNOWN: no price is configured for this model. Unknown is not zero.' };
+  }
+  increaseBudget(runId: string, request: { maxTurns?: number | undefined; maxToolCalls?: number | undefined; maxDurationMs?: number | undefined; maxReportedTokens?: number | undefined; actorId: string; reason: string }): Run {
+    const { actorId, reason, ...changes } = request;
+    const updated = this.client.engine.increaseBudget(runId, changes, actorId, reason);
+    // A paused run whose only blocker was the budget may now continue.
+    if (this.accepting && updated.state === 'paused' && !this.executions.has(runId)) this.enqueue(runId);
+    return this.getRun(runId);
+  }
+  steer(runId: string, instruction: string, actorId: string): Run {
+    this.client.engine.steer(runId, instruction, actorId);
+    return this.getRun(runId);
+  }
   taskQueue(): { tasks: { id: string; runId: string; state: 'pending' | 'running' | 'completed' | 'blocked' | 'failed' | 'cancelled'; priority: number; attempts: number; maxAttempts: number; notBefore: number | null; leaseId: string | null; dependencies: string[] }[]; activeWorkers: number; maxConcurrentWorkers: number } {
     const rows = this.client.repository.database.db.prepare('SELECT id FROM tasks ORDER BY rowid').all() as { id: string }[];
     return {

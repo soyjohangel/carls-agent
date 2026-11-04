@@ -2,7 +2,7 @@
 
 This file is the authoritative list of what CARLS does **not** demonstrate. It is updated at every subphase boundary. Anything absent from the evidence in `docs/evidence/` must be treated as unverified.
 
-Last updated: 2026-11-04, subphase 2.5 (modes and approvals).
+Last updated: 2026-11-04, subphase 2.6 (budgets and streaming).
 
 ## Not verified
 
@@ -54,6 +54,10 @@ CARLS does **not** claim exactly-once execution. It guarantees that a confirmed 
 ## Modes (subphase 2.5)
 
 Five modes exist as editable presets: PLAN (read-only; commands denied), ASK, ACCEPT_EDITS, AUTO and YOLO. Precedence is managed restrictions → explicit denies → workspace scope → user authorizations → mode preset → conservative fallback. No mode grants external effects implicitly; instructions and security configuration always escalate. A mode change is operator-only, creates a new policy revision and supersedes every pending approval. `managedRestrictions` is an input to the decision function but no organization-managed policy source is wired yet.
+
+## Budgets (subphase 2.6)
+
+Six dimensions are accounted per run (turns, tool calls, wall time, reported tokens, processes, disk bytes) in an append-only `budget_ledger` that keeps provider-reported, estimated and measured quantities in separate buckets. **Unknown cost is null, never zero.** Exhaustion pauses the run with a reason; an operator can raise a limit and resume. Limits are enforced per run; per-task limits, model price tables and filesystem disk quotas are not implemented.
 
 ## Not implemented (and therefore not claimed)
  PLAN/AUTO/YOLO presets, budget ledger, HTTP/SSE API, attach/detach, triads, skills, memory, MCP, browser automation, computer use, web panel, TUI, multi-user authentication, release workflows.
