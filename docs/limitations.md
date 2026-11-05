@@ -71,6 +71,12 @@ The evidence gate is now connected (3.1c): a child task is completed only when i
 
 **Not yet done:** no `campaignId` on events and no aggregated campaign stream; a real model that does not return valid JSON fails the campaign instead of retrying; no live-model team. A deterministic test proves the coordination system, **not** the quality of a real model team. 3.2-3.6 are not started.
 
+## Soak (2 h, commit `2fa52de`)
+
+A 7200 s exclusive soak completed **VALID/PASS**: 18 357 iterations, 0 failures, 0 stalls, descriptors flat, RSS plateaued. Event latency p50 drifted 69 → 118 ms as state grew to 434 MiB, consistent with the absent retention policy. It proves bounded durability on one host with **no model contacted** — not multi-day endurance and not real-model quality. See `docs/evidence/phase3-soak-2h.md`.
+
+Open harness items found while measuring: the soak defaults to `os.tmpdir()` for unbounded state (on this host `/tmp` is a 992 MiB tmpfs, which consumed RAM and forced an aborted first attempt); `LOCK_PATH` also derives from `tmpdir()`, so changing `TMPDIR` silently breaks mutual exclusion with the gates; and SIGTERM does not run the soak's cleanup, leaving an orphaned daemon and a stale lock. None were patched mid-measurement.
+
 ## Credential handling (recorded exception)
 
 **Update (3.1b):** the remote host's credential copy was destroyed and verified gone, and this host's token was moved to `GH_CONFIG_DIR=/tmp/.carls-gh` (0600), outside the persisted snapshot path. A sandbox restart was observed to restore `~/.config/gh/hosts.yml` with mode **0644** and to strip executable bits, so relying on `chmod 600` inside the workspace is not safe here. The ShareLLM key remains **unrotated** by operator choice and must be treated as compromised.
